@@ -30,6 +30,8 @@ try {
     Assert ($appointments.GetValue($agenda).Count -eq 13) 'Expected thirteen future slots.'
 
     $profile = $profileType.GetConstructor($instance, $null, [Type[]]@([Random]), $null).Invoke(@($random))
+    $visualProfile = $profileType.GetConstructor($instance, $null, [Type[]]@([Random], [int]), $null).Invoke(@($random, 73))
+    Assert ($profileType.GetProperty('Age', $instance).GetValue($visualProfile) -eq 73) 'Clinical profile did not preserve the patient age.'
     $orders = $ordersType.GetConstructors($instance)[0].Invoke(@('Test Patient', 'Reception', 'flu-like', $profile))
     $ordersType.GetProperty('Notes', $instance).SetValue($orders, 'Follow-up note')
     $clinicalState = $ordersType.GetProperty('ClinicalState', $instance).GetValue($orders)
@@ -109,6 +111,7 @@ try {
     $record.Vitals.Temperature = 38.2
     $appointment = $agendaType.GetMethod('ScheduleReturn', $instance).Invoke($agenda, @($now, $record))
     Assert ($appointment.Due -eq [DateTime]::new(2014, 1, 1, 9, 0, 0).Ticks) 'Return must cross the year boundary.'
+    Assert ($appointment.Age -eq $snapshot.Age) 'Legacy return did not retain the age in the clinical record.'
     $deadline = [DateTime]::new($appointment.Due).AddHours(1)
     $expires = $agendaType.GetMethod('ShouldExpire', $static)
     Assert (!$expires.Invoke($null, @($appointment, $deadline.AddMinutes(-1), $false))) 'Tolerance ended early.'

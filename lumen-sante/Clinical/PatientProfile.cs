@@ -15,9 +15,11 @@ namespace lumen_sante.Clinical
             "Glicemia de rotina"
         };
 
-        internal PatientProfile(Random random)
+        internal PatientProfile(Random random) : this(random, random.Next(18, 90)) { }
+
+        internal PatientProfile(Random random, int age)
         {
-            Age = random.Next(18, 90);
+            Age = age;
             Phone = $"+1 (213) 555-{random.Next(100, 200):D4}";
             BloodType = BloodTypes[random.Next(BloodTypes.Length)];
 

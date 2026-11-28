@@ -90,12 +90,14 @@
     <Compile Include="Gameplay\DoctorProfiles.cs" />
     <Compile Include="Gameplay\DoctorAppearance.cs" />
     <Compile Include="Interface\DoctorMenu.cs" />
+    <Compile Include="Interface\UniformMenu.cs" />
     <Compile Include="Interface\BedManagementPanel.Agenda.cs" />
     <Compile Include="Gameplay\HospitalPath.cs" />
     <Compile Include="Gameplay\NpcWalking.cs" />
     <Compile Include="Gameplay\NpcRoute.cs" />
     <Compile Include="Gameplay\AmbientPatrol.cs" />
     <Compile Include="Gameplay\AmbientPopulation.cs" />
+    <Compile Include="Gameplay\StaffRoster.cs" />
     <Compile Include="Gameplay\PopulationSettings.cs" />
     <Compile Include="Gameplay\HospitalStaffRoutes.cs" />
     <Compile Include="Gameplay\HospitalUpperFloor.cs" />

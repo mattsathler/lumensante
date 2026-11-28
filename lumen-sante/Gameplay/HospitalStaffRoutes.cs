@@ -237,7 +237,7 @@ namespace lumen_sante.Gameplay
             return start;
         }
 
-        internal AmbientPopulation CreatePopulation(PopulationSettings settings)
+        internal AmbientPopulation CreatePopulation(PopulationSettings settings, StaffRoster roster = null)
         {
             var publicAnchors = new[] { SodaMachineOne, SodaMachineTwo, GeneralIdleOne, GeneralIdleTwo }
                 .Concat(upstairsAnchors.General).ToArray();
@@ -257,7 +257,7 @@ namespace lumen_sante.Gameplay
                 PatientSeatOne, PatientSeatTwo }.Concat(upstairsAnchors.Patient.Where((point, index) => index % 4 == 0));
             return new AmbientPopulation(path, settings, staffDestinations, patientDestinations,
                 staffStarts.Concat(staffAnchors).Distinct().ToArray(),
-                patientStarts.Concat(patientAnchors).Distinct().ToArray());
+                patientStarts.Concat(patientAnchors).Distinct().ToArray(), roster);
         }
 
         private static Point PatientSeat(string name, Vector3 position, float heading) =>

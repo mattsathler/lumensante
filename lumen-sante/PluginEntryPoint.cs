@@ -67,7 +67,11 @@ namespace lumen_sante
                 employeeName: PatientNames.Pick(staffNames, true));
             var routes = new HospitalStaffRoutes();
             GameClock.Initialize();
-            AmbientPopulation population = routes.CreatePopulation(PopulationSettings.Load());
+            var staffRoster = new StaffRoster(System.IO.Path.Combine(PluginPaths.InstallationDirectory, "LumenSante"),
+                message => Game.LogTrivial("[Lumen Santé] " + message));
+            staffRoster.Ensure(new Random());
+            AmbientPopulation population = routes.CreatePopulation(PopulationSettings.Load(),
+                staffRoster.Available ? staffRoster : null);
             var waitingRoom = new WaitingRoom(routes);
             var calibration = new SeatCalibration(new[] { receptionist, secondReceptionist }
                 .Concat(population.Actors).Concat(waitingRoom.Occupants));
