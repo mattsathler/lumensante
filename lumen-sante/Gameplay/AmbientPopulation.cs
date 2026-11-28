@@ -108,6 +108,7 @@ namespace lumen_sante.Gameplay
                 if (roster?.Value != null)
                 {
                     ReconcileRoster();
+                    StartDeparture(patientsOnly: true);
                     StartArrival(patientsOnly: true);
                 }
                 else
@@ -121,7 +122,7 @@ namespace lumen_sante.Gameplay
             if (!allowPatrolMovement) return;
 
             // Opportunistic staff interactions are considered before patrols choose a new route.
-            // Both actors must be idle at the same reserved standing anchor, so corridors stay clear.
+            // Each actor keeps its own nearby standing anchor reserved throughout the interaction.
             for (int first = 0; first < patrols.Count; first++)
             {
                 for (int second = first + 1; second < patrols.Count; second++)
@@ -195,7 +196,7 @@ namespace lumen_sante.Gameplay
                 ? AmbientRole.Doctor : AmbientRole.Nurse;
         }
 
-        private void StartDeparture()
+        private void StartDeparture(bool patientsOnly = false)
         {
             if (GameClock.NowMilliseconds < nextDeparture || patrols.Count(patrol => patrol.IsLeaving) >= 2 ||
                 patrols.Count(patrol => patrol.CountsInside) <= PopulationSettings.MinimumInsideForDeparture)
@@ -205,6 +206,7 @@ namespace lumen_sante.Gameplay
 
             int doctorsInside = patrols.Count(patrol => patrol.IsDoctor && patrol.CountsInside);
             AmbientPatrol[] available = patrols.Where(patrol => patrol.CanLeave &&
+                (!patientsOnly || patrol.Role == AmbientRole.Patient) &&
                 (!patrol.IsDoctor || doctorsInside > PopulationSettings.MinimumDoctors)).ToArray();
             if (available.Length > 0 && available[random.Next(available.Length)].TryLeave())
             {

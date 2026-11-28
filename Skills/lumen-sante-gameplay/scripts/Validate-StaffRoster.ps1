@@ -16,6 +16,7 @@ $outfitType = $assembly.GetType('lumen_sante.Gameplay.DoctorProfiles+Outfit', $t
 $valid = $rosterType.GetMethod('Valid', $flags)
 $scheduled = $rosterType.GetMethod('IsScheduled', $flags)
 $handoverWindow = $rosterType.GetMethod('IsHandoverWindow', $flags)
+$commit = $rosterType.GetMethod('Commit', $flags)
 
 function Set-Property($target, [string]$name, $value) {
     $target.GetType().GetProperty($name, $flags).SetValue($target, $value)
@@ -93,4 +94,39 @@ $data = New-Roster
 $data.Staff[0].Id = $data.Staff[1].Id
 Assert (!$valid.Invoke($null, @($data))) 'Duplicate staff IDs must be rejected.'
 
-Write-Host 'Staff roster coverage, weekly boundaries, handover eligibility, nursing minimum and duplicate IDs passed.'
+foreach ($property in @('Head', 'HeadTexture', 'Hair', 'HairTexture', 'HairColor', 'Highlights', 'Eyes')) {
+    $data = New-Roster
+    $face = $data.Staff[0].Face
+    Set-Property $face $property 1001
+    Assert (!$valid.Invoke($null, @($data))) ("Out-of-range face property {0} must be rejected." -f $property)
+}
+foreach ($property in @('HeadPalette', 'HairPalette')) {
+    $data = New-Roster
+    Set-Property $data.Staff[0].Face $property 4
+    Assert (!$valid.Invoke($null, @($data))) ("Out-of-range face palette {0} must be rejected." -f $property)
+}
+
+# A corrupt prior backup must be preserved while a valid roster is saved.
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('lumen-staff-roster-' + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($tempRoot)
+try {
+    $logger = [Action[string]] { param($message) }
+    $constructor = $rosterType.GetConstructor($flags, $null, [Type[]]@([string], [Action[string]]), $null)
+    $constructorArguments = [object[]]@([string]$tempRoot, [Action[string]]$logger)
+    $roster = $constructor.Invoke($constructorArguments)
+    $initial = New-Roster
+    Assert ($commit.Invoke($roster, @($initial))) 'Initial roster should be written.'
+    $staffPath = Join-Path $tempRoot 'staff.json'
+    $backupPath = $staffPath + '.bak'
+    [IO.File]::WriteAllText($backupPath, '{ truncated backup', [Text.Encoding]::UTF8)
+    $replacement = New-Roster
+    Assert ($commit.Invoke($roster, @($replacement))) 'Saving should succeed when the existing backup is malformed.'
+    $preserved = [IO.Directory]::GetFiles($tempRoot, 'staff.json.bak.invalid-*')
+    Assert ($preserved.Length -eq 1) 'Malformed backup should be moved to a uniquely named preserved file.'
+    Assert ([IO.File]::ReadAllText($preserved[0]).Contains('truncated backup')) 'Preserved backup contents should remain unchanged.'
+}
+finally {
+    [IO.Directory]::Delete($tempRoot, $true)
+}
+
+Write-Host 'Staff roster coverage, weekly boundaries, handover eligibility, nursing minimum, duplicate IDs, face bounds and backup preservation passed.'

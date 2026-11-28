@@ -130,7 +130,7 @@ namespace lumen_sante.Gameplay
                     DateTime slot = day.AddHours(hour);
                     if (slot <= now || SlotOccupied(slot)) continue;
                     bool female = random.Next(2) == 0;
-                    int age = PatientAppearance.PickAge(random);
+                    int age = random.Next(18, 90);
                     data.Appointments.Add(new Appointment
                     {
                         Due = slot.Ticks, Female = female, Age = age,
@@ -154,7 +154,7 @@ namespace lumen_sante.Gameplay
             var item = new Appointment
             {
                 PatientId = record.Orders.Id, Name = record.Orders.Name,
-                Female = record.Female ?? PatientAppearance.FemaleForModel(new Rage.Model(record.Model)) ?? false,
+                Female = record.Female ?? (record.Model == 0 ? false : FemaleForSavedModel(record.Model)),
                 Age = record.Age ?? (record.Orders.Age >= 18 && record.Orders.Age <= 89 ? (int?)record.Orders.Age : null),
                 Model = record.Model, Outfit = record.Outfit,
                 FollowUp = true, Due = slot.Ticks
@@ -162,6 +162,10 @@ namespace lumen_sante.Gameplay
             data.Appointments.Add(item);
             return item;
         }
+
+        // Keep native model inspection out of calendar operations with no saved ped.
+        private static bool FemaleForSavedModel(uint model) =>
+            PatientAppearance.FemaleForModel(new Rage.Model(model)) ?? false;
 
         internal void UpdateRecord(Record record)
         {

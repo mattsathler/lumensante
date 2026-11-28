@@ -1,6 +1,6 @@
 # Natural NPCs — plano de implementação
 
-Proposta: [natural-npcs.md](natural-npcs.md). Estado: **implementação parcial dos Ciclos I e II; validação pendente**. Base examinada: `d73d8a8987a728251fc3063cf3a8f7bc20bfc9a5` em `milestone/natural-npcs`; árvore de código limpa no início da implementação, com este documento de transferência não rastreado. Não fazer merge, push nem Release no desenvolvimento. Planejamento executado com `gpt-6.1-terra`, esforço `high`; implementação executada com `gpt-6-luna`, esforço `medium` (não `normal`, como preferido pela skill).
+Proposta: [natural-npcs.md](natural-npcs.md). Estado: **três ciclos com implementação existente revisada; validação automatizada disponível, aceitação no GTA V e dependências de gameplay pendentes**. Base inicial examinada: `d73d8a8987a728251fc3063cf3a8f7bc20bfc9a5`; revisão retomada de `52c8cd7` em `milestone/natural-npcs`. Não fazer merge, push nem Release no desenvolvimento. Planejamento executado com `gpt-6.1-terra`, esforço `high`; implementação executada com `gpt-6-luna`, esforço `medium` (não `normal`, como preferido pela skill).
 
 ## Objetivo e limites
 
@@ -75,3 +75,28 @@ Branch: `milestone/natural-npcs`; base: `d73d8a8987a728251fc3063cf3a8f7bc20bfc9a
 - Revisão de identidade e escala: novos prontuários recebem a idade escolhida para o paciente; em retornos legados sem idade separada usa-se a idade já gravada no prontuário. A identificação do modelo do catálogo usa hash. Intervalos semanais agora suportam a passagem de domingo para segunda; o validador recebeu um caso para essa fronteira. A troca libera um trabalhador por vez, aguarda substitutos quando há espaço e não esgota tentativas por entrada temporariamente ocupada. Se a data do jogo for inválida na inicialização, uma equipe de sessão provisória mantém atendimento e é substituída quando a data volta a ser válida. Estas verificações seguem pendentes; `git diff --check` passou nesta revisão. PowerShell e .NET não estão disponíveis, e GTA V não está disponível para verificar navegação, colisão, animações ou reações visuais.
 
 - Revisão adicional: o editor desabilita seletores sem alternativa; retornos legados preservam idade e sexo; a gravação da agenda inclui pacientes na recepção e informa falha se a agenda estiver indisponível. Os cenários adicionados ao validador ainda não foram executados.
+
+## Revisão no Windows — 2026-11-28
+
+Base retomada: `52c8cd7`, branch local `milestone/natural-npcs` rastreando `origin/milestone/natural-npcs`. Alterações anteriores de diagnóstico foram preservadas no stash `diagnostic/st-fiacre-door antes de milestone natural-npcs`. Revisão de planejamento com `gpt-6.1-terra` high; correções delegadas com `gpt-6-luna` medium e revisão integrada pelo agente principal.
+
+Correções entregues nesta revisão:
+
+- Ciclo I: corrigidos os erros de compilação no fallback de `Rage.Model`, no acesso protegido de seleção do menu de uniformes e no tipo inexistente de exceção de serialização. A validação do cadastro verifica também escalares faciais e faixas de misturas/traços/opacidade. Backup inválido ou truncado é preservado com nome único antes de substituir o backup pelo cadastro anterior válido. Há testes para os limites faciais e a preservação dos bytes do backup truncado.
+- Ciclo II: restauração da saída espontânea de pacientes ambientes quando a escala persistente está ativa, sem incluir funcionários escalados nessa seleção. A geração de idades na agenda foi desacoplada da inicialização de `Rage.Model`; agendas sem modelo salvo não tentam inferência nativa de sexo. Preserva-se a cadência já implementada de consultas às 09/11/13/15/17; os testes antigos ainda esperavam 10/15 e foram corrigidos para verificar 32 vagas futuras na data fixa usada, retorno às 10h após a vaga ocupada das 09h e 33 compromissos após adicionar esse retorno.
+- Ciclo III: cumprimentos agora aceitam colegas em âncoras distintas próximas, cada qual mantendo sua reserva. A condição anterior exigia a mesma âncora exclusiva para ambos e tornava a interação inalcançável. Ao sair da escala, descansos e permanência mínima opcionais deixam de atrasar a saída; percurso ativo e trabalho clínico continuam protegidos por seus próprios estados.
+
+Validação executada em Windows PowerShell 5.1 contra `lumen-sante/bin/Debug/lumen-sante.dll`:
+
+- `./Skills/lumen-sante-build/scripts/Build-Plugin.ps1`: passou; DLL Debug gerada.
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Skills/lumen-sante-gameplay/scripts/Validate-<Nome>.ps1 -AssemblyPath lumen-sante/bin/Debug/lumen-sante.dll`: passaram `StaffRoster`, `MedicalAgenda`, `DoctorProfiles`, `CareAuthority` e `Workers` na rodada final. O diagnóstico de agenda inválida é parte do cenário negativo esperado. O validador de Workers cobre dez doenças em mil sementes cada, caso externo e reservas.
+- `Validate-DiseaseCatalog.ps1` e `Validate-ModularDiseases.ps1`, em `Skills/lumen-sante-diseases/scripts`, com o mesmo `-AssemblyPath`: passaram, incluindo descoberta externa, personalização, remoção e rejeição de arquivos inválidos.
+- `git diff --check`: passou. Não houve merge, push ou build Release nesta implementação.
+
+### Estado e próximos testes obrigatórios
+
+Os três ciclos têm código implementado e revisado para os fluxos existentes, mas permanecem **sem aceitação completa no GTA V**. Esta revisão substitui a alegação anterior de ausência de PowerShell/MSBuild neste ambiente; os registros anteriores descrevem a execução passada. Testes automatizados não exercitam criação real de peds, recuperação de rotas, transições de relógio durante procedimentos, interrupção de gestos, cobertura física com limite quatro ou colisões.
+
+Antes de encerrar formalmente: verificar rostos e uniformes dos dois modelos após reload, prévia/salvar/cancelar/restaurar no menu, semana e salto de relógio, troca durante exames e atendimento, falha de spawn, marcha antes/depois de analgesia, retorno preservando aparência, cumprimentos e telefone sem bloquear corredores, desempenho com jogador distante e limpeza ao descarregar. A proposta permanece em `ideas` conforme a skill de fechamento.
+
+Dependências de produto continuam explícitas: não há ator de maca móvel nem evento de emergência que sustente as reações propostas; transporte não ambulante depende de mecanismo clínico próprio. Não foi adicionado um sistema de pausas programadas que reduza cobertura; permanecem os descansos e ações ociosas interrompíveis. Metadados demográficos de doenças continuam estudo opcional, sem alterar o contrato ou os pesos dos JSONs. Navegação nativa alternativa e uniformes definitivos dependem do protótipo no interior do GTA V. Essas partes não são declaradas implementadas nem validadas.

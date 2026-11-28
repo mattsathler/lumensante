@@ -69,6 +69,10 @@ namespace lumen_sante.Gameplay
                 CancelSocial();
                 CancelOptionalAction();
                 CancelLook();
+                // Idle rest must not hold up the next shift; clinical work and
+                // an active route still retain their own completion guards.
+                nextAction = GameClock.NowMilliseconds;
+                departureEligibleAt = GameClock.NowMilliseconds;
             }
         }
         internal bool CountsInside => Actor.IsAlive && travel == Travel.Inside;
@@ -108,7 +112,7 @@ namespace lumen_sante.Gameplay
         {
             long now = GameClock.NowMilliseconds;
             if (other == null || other == this || Role == AmbientRole.Patient || other.Role == AmbientRole.Patient ||
-                !CanStartSocial(now) || !other.CanStartSocial(now) || currentStop != other.currentStop ||
+                !CanStartSocial(now) || !other.CanStartSocial(now) || currentStop == other.currentStop ||
                 currentStop.SeatedAnchor.HasValue || (Actor.Actor.Position - other.Actor.Actor.Position).LengthSquared() > 16f)
                 return false;
 

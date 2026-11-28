@@ -8,7 +8,7 @@ O piloto está disponível na página **Agenda** do site do hospital, acessível
 
 ## Configuração inicial
 
-- O jogo abre consultas para novos pacientes às 10h e às 15h, mantendo uma janela de sete dias. O retorno ocupa o primeiro horário livre entre 9h e 17h a partir do dia seguinte.
+- O jogo abre consultas para novos pacientes às 9h, 11h, 13h, 15h e 17h, mantendo uma janela de sete dias. O retorno ocupa o primeiro horário livre entre 9h e 17h a partir do dia seguinte.
 - Após uma hora de ausência, um paciente novo fica marcado como **Consulta perdida**. Um retorno fica em **Retornos Pendentes**, onde pode ser excluído sem apagar o prontuário.
 - Com o jogador de plantão, o paciente aguarda vaga na recepção e então entra no fluxo normal. O jogador chama os pacientes da agenda. Se um atendimento em curso for interrompido pelo descarregamento do plugin, ele recomeça pela recepção com o prontuário salvo.
 - Durante a espera, o caso com retorno agendado evolui pelo relógio do jogo. Ao recarregar a agenda, os intervalos decorridos são processados com as prescrições válidas em cada momento; o histórico anterior a esta versão não contém uma data de evolução e começa a ser acompanhado a partir da carga.

@@ -1,6 +1,6 @@
 # Natural NPCs
 
-**Status:** ideia em estudo; nenhum ciclo deste documento está concluído. Objetivo: tornar o hospital mais imersivo com pessoas visualmente coerentes, comportamento variado e continuidade entre visitas, preservando o funcionamento clínico.
+**Status:** implementação dos três ciclos em revisão na branch `milestone/natural-npcs`, com build Debug e validação automatizada; aceitação no GTA V pendente. O [plano de implementação](natural-npcs-implementacao.md) registra o comportamento entregue, evidências e dependências restantes. Objetivo: tornar o hospital mais imersivo com pessoas visualmente coerentes, comportamento variado e continuidade entre visitas, preservando o funcionamento clínico.
 
 ## Base existente
 

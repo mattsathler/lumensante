@@ -13,6 +13,21 @@ namespace lumen_sante.Interface
     // neither the player nor a working staff member is used as the editing target.
     internal sealed class UniformMenu
     {
+        // UIMenu exposes its selection bookkeeping to derived menus; keep ClearPage
+        // equivalent to DoctorMenu's profile menu when replacing a menu page.
+        private sealed class UniformUIMenu : UIMenu
+        {
+            internal UniformUIMenu() : base("Lumen Santé", "Uniformes da equipe") { }
+
+            internal void ClearPage()
+            {
+                if (HoveredItem >= 0 && HoveredItem < MenuItems.Count)
+                    MenuItems[HoveredItem].Hovered = false;
+                HoveredItem = -1;
+                Clear();
+            }
+        }
+
         private static readonly string[] Roles = { "doctor", "surgeon", "nurse" };
         private static readonly string[] RoleNames = { "Doctor", "Surgeon", "Enfermeira(o)" };
         private static readonly string[] Pieces = { "Cabeça", "Máscara", "Cabelo", "Braços", "Calça", "Mochila", "Calçado", "Acessório", "Camisa", "Colete", "Decalque", "Jaqueta" };
@@ -21,7 +36,7 @@ namespace lumen_sante.Interface
             "Chapéu", "Óculos", "Brincos", "Acessório de boca", "Mão esquerda", "Mão direita", "Relógio",
             "Pulseira", "Quadril", "Pé esquerdo", "Pé direito", "Mão esquerda (físico)", "Mão direita (físico)"
         };
-        private readonly UIMenu menu;
+        private readonly UniformUIMenu menu;
         private readonly StaffRoster roster;
         private Ped preview;
         private Outfit draft;
@@ -33,7 +48,7 @@ namespace lumen_sante.Interface
         internal UniformMenu(MenuPool pool, StaffRoster roster)
         {
             this.roster = roster;
-            menu = new UIMenu("Lumen Santé", "Uniformes da equipe");
+            menu = new UniformUIMenu();
             menu.OnMenuClose += sender => CancelPreview();
             pool.Add(menu);
         }
@@ -267,10 +282,7 @@ namespace lumen_sante.Interface
 
         private void Clear()
         {
-            if (menu.HoveredItem >= 0 && menu.HoveredItem < menu.MenuItems.Count)
-                menu.MenuItems[menu.HoveredItem].Hovered = false;
-            menu.HoveredItem = -1;
-            menu.Clear();
+            menu.ClearPage();
         }
 
         private static Outfit Copy(Outfit value) => new Outfit

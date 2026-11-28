@@ -244,9 +244,17 @@ namespace lumen_sante.Gameplay
             return Sized(face.Shape, 3) && Sized(face.Skin, 3) && Sized(face.Mix, 3) && Sized(face.Features, 20) &&
                 Sized(face.Overlays, 13) && Sized(face.Opacity, 13) && Sized(face.Color, 13) &&
                 Sized(face.SecondaryColor, 13) && face.Tattoos != null && face.Tattoos.Count == 0 &&
-                face.Shape.Concat(face.Skin).Concat(face.Mix).Concat(face.Features).Concat(face.Overlays)
-                    .Concat(face.Opacity).Concat(face.Color).Concat(face.SecondaryColor)
-                    .All(number => number >= -1000 && number <= 1000);
+                face.Shape.Concat(face.Skin).All(number => number >= 0 && number <= 100) &&
+                face.Mix.All(number => number >= 0 && number <= 100) &&
+                face.Features.All(number => number >= -100 && number <= 100) &&
+                face.Overlays.All(number => number >= -1 && number <= 255) &&
+                face.Opacity.All(number => number >= 0 && number <= 100) &&
+                face.Color.Concat(face.SecondaryColor).All(number => number >= 0 && number <= 1000) &&
+                face.Head >= 0 && face.Head <= 1000 && face.HeadTexture >= 0 && face.HeadTexture <= 1000 &&
+                face.HeadPalette >= 0 && face.HeadPalette <= 3 && face.Hair >= 0 && face.Hair <= 1000 &&
+                face.HairTexture >= 0 && face.HairTexture <= 1000 && face.HairPalette >= 0 && face.HairPalette <= 3 &&
+                face.HairColor >= 0 && face.HairColor <= 63 && face.Highlights >= 0 && face.Highlights <= 63 &&
+                face.Eyes >= 0 && face.Eyes <= 31;
         }
 
         private static bool ValidUniform(UniformDefinition uniform)
@@ -282,7 +290,15 @@ namespace lumen_sante.Gameplay
                 if (File.Exists(path))
                 {
                     if (!Valid(ReadFile(temporary))) throw new InvalidDataException("Arquivo temporário não passou na validação.");
-                    if (File.Exists(backup) && !Valid(ReadFile(backup))) File.Delete(backup);
+                    if (File.Exists(backup) && !Valid(ReadFile(backup)))
+                    {
+                        string preservedBackup = backup + ".invalid-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
+                        int suffix = 0;
+                        while (File.Exists(preservedBackup))
+                            preservedBackup = backup + ".invalid-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff") + "-" + (++suffix);
+                        File.Move(backup, preservedBackup);
+                        log("Backup inválido preservado em " + preservedBackup + "; o arquivo original não foi apagado.");
+                    }
                     File.Replace(temporary, path, backup);
                 }
                 else File.Move(temporary, path);
@@ -299,7 +315,11 @@ namespace lumen_sante.Gameplay
         {
             var info = new FileInfo(file);
             if (info.Length <= 0 || info.Length > MaximumBytes) return null;
-            return json.Deserialize<Data>(File.ReadAllText(file, Encoding.UTF8));
+            try { return json.Deserialize<Data>(File.ReadAllText(file, Encoding.UTF8)); }
+            catch (Exception error) when (error is InvalidOperationException || error is ArgumentException || error is FormatException)
+            {
+                return null;
+            }
         }
 
         private void Disable(string message)
@@ -311,7 +331,7 @@ namespace lumen_sante.Gameplay
 
         private static bool StorageError(Exception error) => error is IOException || error is InvalidDataException ||
             error is UnauthorizedAccessException || error is ArgumentException || error is InvalidOperationException ||
-            error is FormatException || error is System.Web.Script.Serialization.InvalidJavaScriptException;
+            error is FormatException;
 
         private static void RandomizeFace(Appearance face, Random random)
         {

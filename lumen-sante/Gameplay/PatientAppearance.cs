@@ -107,7 +107,9 @@ namespace lumen_sante.Gameplay
         {
             Model[] candidates = ModelsFor(female, age).Where(candidate => !rejected.Contains(candidate)).ToArray();
             if (candidates.Length == 0) candidates = ModelsFor(female, 50).Where(candidate => !rejected.Contains(candidate)).ToArray();
-            return candidates.FirstOrDefault() ?? new Model(female ? "a_f_y_business_01" : "a_m_y_business_01");
+            // Rage.Model is a value type, so FirstOrDefault returns an invalid default
+            // model when the catalog has no candidates instead of null.
+            return candidates.Length > 0 ? candidates[0] : new Model(female ? "a_f_y_business_01" : "a_m_y_business_01");
         }
 
         internal static Model ScheduledModel(bool female, int age, Random random)
