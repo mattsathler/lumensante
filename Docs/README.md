@@ -6,7 +6,7 @@ Esta pasta reúne referências e planos do projeto. Marcos implementados ficam e
 
 | Documento | Conteúdo |
 |---|---|
-| [Natural NPCs](milestones/ideas/natural-npcs.md) | Proposta de aparência, comportamento e rotina dos NPCs |
+| [Natural NPCs](milestones/achieved/natural-npcs.md) | Equipe persistente, uniformes e comportamento; milestone encerrada |
 | [Visão e escopo](visao.md) | Experiência, papel do jogador e primeira versão |
 | [Plantão e casos](jogabilidade.md) | Fluxo, estados e casos originais |
 | [Arquitetura e integração](arquitetura.md) | Componentes, ciclo de vida e validação do ambiente |

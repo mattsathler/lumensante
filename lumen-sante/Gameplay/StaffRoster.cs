@@ -47,6 +47,7 @@ namespace lumen_sante.Gameplay
         internal sealed class Data
         {
             public int Version { get; set; } = StaffRoster.Version;
+            public int HairRevision { get; set; }
             public List<Member> Staff { get; set; } = new List<Member>();
             public List<UniformDefinition> Uniforms { get; set; } = new List<UniformDefinition>();
         }
@@ -69,7 +70,7 @@ namespace lumen_sante.Gameplay
         {
             if (!Available || Value == null || (role != "doctor" && role != "surgeon" && role != "nurse") || outfit == null)
                 return false;
-            var next = new Data { Version = Value.Version, Staff = Value.Staff, Uniforms = new List<UniformDefinition>(Value.Uniforms) };
+            var next = new Data { Version = Value.Version, HairRevision = Value.HairRevision, Staff = Value.Staff, Uniforms = new List<UniformDefinition>(Value.Uniforms) };
             int index = next.Uniforms.FindIndex(item => item.Role == role && item.Female == female);
             if (index < 0) return false;
             next.Uniforms[index] = new UniformDefinition { Role = role, Female = female, Outfit = outfit };
@@ -83,9 +84,28 @@ namespace lumen_sante.Gameplay
 
         internal bool RestoreUniform(string role, bool female)
         {
-            Profile template = DoctorProfiles.Create("Uniforme", female);
-            Outfit standard = template.Outfits.FirstOrDefault(item => item.Duty);
+            Outfit standard = DefaultUniform(role, female);
             return standard != null && SaveUniform(role, female, standard);
+        }
+
+        internal static Outfit DefaultUniform(string role, bool female)
+        {
+            using (var stream = typeof(StaffRoster).Assembly.GetManifestResourceStream("lumen_sante.Data.StaffUniformDefaults.json"))
+            {
+                if (stream == null) throw new InvalidDataException("Padrões de uniforme não encontrados.");
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    var definitions = new JavaScriptSerializer().Deserialize<List<UniformDefinition>>(reader.ReadToEnd());
+                    var match = definitions.FirstOrDefault(item => item.Role == role && item.Female == female);
+                    if (match != null)
+                    {
+                        if (!ValidUniform(match)) throw new InvalidDataException("Uniforme padrão inválido.");
+                        return match.Outfit;
+                    }
+                }
+            }
+            if (role != "surgeon") throw new InvalidDataException("Uniforme padrão ausente: " + role);
+            return DoctorProfiles.Create("Uniforme", female).Outfits.First(item => item.Duty);
         }
 
         internal StaffRoster(string root, Action<string> log)
@@ -99,6 +119,13 @@ namespace lumen_sante.Gameplay
                 if (info.Length <= 0 || info.Length > MaximumBytes) throw new InvalidDataException("Tamanho de staff.json inválido.");
                 Data loaded = json.Deserialize<Data>(File.ReadAllText(path, Encoding.UTF8));
                 if (!Valid(loaded)) throw new InvalidDataException("Formato ou escala de staff.json inválidos.");
+                bool changed = UpgradeHair(loaded);
+                foreach (Member member in loaded.Staff.Where(member => member.Role == "surgeon"))
+                {
+                    member.Role = "doctor";
+                    changed = true;
+                }
+                if (changed && !Commit(loaded)) return;
                 BindUniforms(loaded);
                 Value = loaded;
             }
@@ -128,23 +155,22 @@ namespace lumen_sante.Gameplay
 
         internal static Data Generate(Random random)
         {
-            var data = new Data();
+            var data = new Data { HairRevision = 1 };
             foreach (string role in new[] { "doctor", "surgeon", "nurse" })
             {
                 foreach (bool female in new[] { false, true })
                 {
-                    Profile template = DoctorProfiles.Create("Uniforme", female);
                     data.Uniforms.Add(new UniformDefinition
                     {
                         Role = role,
                         Female = female,
-                        Outfit = template.Outfits.First(outfit => outfit.Duty)
+                        Outfit = DefaultUniform(role, female)
                     });
                 }
             }
             for (int shift = 0; shift < ShiftsPerDay; shift++)
             {
-                string[] roles = { "doctor", "doctor", "surgeon", "nurse" };
+                string[] roles = { "doctor", "doctor", "doctor", "nurse" };
                 for (int index = roles.Length - 1; index > 0; index--)
                 {
                     int other = random.Next(index + 1);
@@ -347,7 +373,7 @@ namespace lumen_sante.Gameplay
             face.Head = 0;
             face.HeadTexture = 0;
             face.HeadPalette = 0;
-            face.Hair = 0;
+            face.Hair = random.Next(1, 21);
             face.HairTexture = 0;
             face.HairColor = random.Next(30);
             face.Highlights = random.Next(30);
@@ -355,6 +381,26 @@ namespace lumen_sante.Gameplay
             for (int index = 0; index < face.Overlays.Length; index++) face.Overlays[index] = -1;
             for (int index = 0; index < face.Opacity.Length; index++) face.Opacity[index] = 100;
             face.Tattoos.Clear();
+        }
+
+        // One-time repair for rosters generated when every hairstyle was zero.
+        // Keep deliberate nonzero choices and never reroll on subsequent loads.
+        internal static bool UpgradeHair(Data data)
+        {
+            if (data.HairRevision >= 1) return false;
+            int index = 0;
+            foreach (Member member in data.Staff)
+            {
+                if (member.Face.Hair == 0)
+                {
+                    member.Face.Hair = 1 + index % 20;
+                    member.Face.HairTexture = 0;
+                    member.Face.HairPalette = 0;
+                }
+                index++;
+            }
+            data.HairRevision = 1;
+            return true;
         }
     }
 }

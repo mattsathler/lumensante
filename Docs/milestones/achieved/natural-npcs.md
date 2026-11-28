@@ -1,6 +1,6 @@
 # Natural NPCs
 
-**Status:** implementação dos três ciclos em revisão na branch `milestone/natural-npcs`, com build Debug e validação automatizada; aceitação no GTA V pendente. O [plano de implementação](natural-npcs-implementacao.md) registra o comportamento entregue, evidências e dependências restantes. Objetivo: tornar o hospital mais imersivo com pessoas visualmente coerentes, comportamento variado e continuidade entre visitas, preservando o funcionamento clínico.
+**Status:** encerrada em 28/11/2026 para o comportamento entregue e aceito pelo usuário. Release e validadores aprovados. Veja o [plano](natural-npcs-implementacao.md) e a seção de fechamento; a proposta original abaixo é histórica.
 
 ## Base existente
 
@@ -39,3 +39,17 @@ Proposta para aprofundar a vida hospitalar após validar os ciclos anteriores:
 Começar com protótipos de aparência multiplayer e de escala; testar navegação, animações e colisões em trechos restritos antes de ampliar a população. Validar no GTA V rostos e uniformes após reinicialização, cobertura ao longo de toda a semana, trocas durante atendimentos, mudanças de relógio, compatibilidade de doenças externas e retomada após interrupções. Medir desempenho com a população configurada e com o jogador distante.
 
 Permanecem a definir uniformes, número de profissionais e cobertura por cargo, duração dos plantões, alcance do editor, regras clínicas de mobilidade e comportamentos nativos viáveis no interior do hospital.
+
+## Fechamento Release — 28/11/2026
+
+Status atual: concluída para o comportamento entregue nos três ciclos, na branch milestone/natural-npcs. O usuário confirmou funcionamento e solicitou fechamento e Release após testar os ajustes de aparência e uniformes. As seções anteriores preservam o histórico e a proposta; este fechamento substitui o estado anterior de aceitação pendente. A confirmação do usuário não é evidência de execução individual de todos os cenários de estresse pelo agente.
+
+Entrega final: cabelos variados, migração única dos estilos zerados e quatro uniformes configurados no jogo, incorporados em Data/StaffUniformDefaults.json sem identidades ou agenda. Os uniformes existentes permanecem preservados. O editor captura a roupa do jogador para prévia e salva por função/sexo. A rotação gira o personagem com câmera fixa.
+
+Por decisão do usuário, cirurgiões não são gerados. Postos existentes tornam-se médicos, mantendo identidade e horários; novos turnos têm três médicos e um profissional de enfermagem. Dados de uniformes de cirurgião legados permanecem legíveis.
+
+Continuam fora da entrega: transporte não ambulante, reações a macas/emergências sem atores correspondentes, pausas programadas que reduzam cobertura, navegação nativa alternativa e metadados demográficos de doenças. Não são declarados implementados ou testados. Os ciclos são encerrados para o escopo efetivamente entregue e aceito, sem transformar esses adiamentos em funcionalidades concluídas.
+
+Build: Skills/lumen-sante-build/scripts/Build-Plugin.ps1 -Configuration Release — passou. DLL: lumen-sante/bin/Release/lumen-sante.dll. Validadores com -AssemblyPath lumen-sante/bin/Release/lumen-sante.dll: StaffRoster, MedicalAgenda, DoctorProfiles, CareAuthority, Workers, DiseaseCatalog e ModularDiseases — todos passaram. O diagnóstico de agenda inválida é um cenário negativo esperado. StaffRoster também confere a migração dos cabelos e os quatro uniformes incorporados.
+
+Distribua DLL Release, RAGENativeUI.dll, lumen-sante.ini e LumenSante/Diseases do diretório Release. Instale mapas, roupas e site pelo OIV geral da raiz. Não distribua o OIV Beta antigo eventualmente remanescente em bin. Não houve merge, push ou publicação neste fechamento.

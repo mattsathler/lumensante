@@ -144,8 +144,9 @@ namespace lumen_sante.Interface
                 int prop = slot;
                 if (DoctorAppearance.Pieces(preview, prop, true) > 0) AddPiece(Props[prop], prop, true);
             }
-            AddAction("Restaurar padrão", Reset, true);
-            AddAction("Salvar uniforme", Save, true);
+            AddAction("Usar roupa atual do jogador", CapturePlayerUniform, false);
+            AddAction("Restaurar padrão do plugin", Reset, true);
+            AddAction("Salvar como padrão da equipe", Save, true);
             AddAction("Cancelar", () => { CancelPreview(); Open(); }, false);
         }
 
@@ -210,6 +211,32 @@ namespace lumen_sante.Interface
             ShowEditor();
         }
 
+        private void CapturePlayerUniform()
+        {
+            Ped player = Game.LocalPlayer.Character;
+            var expected = new Model(female ? "mp_f_freemode_01" : "mp_m_freemode_01");
+            if (player == null || !player.Exists() || player.Model.Hash != expected.Hash)
+            {
+                Game.DisplayNotification("Use um personagem freemode do mesmo sexo do uniforme selecionado para copiar a roupa.");
+                return;
+            }
+            Outfit captured = DoctorAppearance.CaptureOutfit(player);
+            captured.Id = draft.Id;
+            captured.Name = draft.Name;
+            captured.Duty = draft.Duty;
+            // Clothing templates do not carry an employee's identity.
+            foreach (int slot in new[] { 0, 2 })
+            {
+                captured.Pieces[slot] = draft.Pieces[slot];
+                captured.Textures[slot] = draft.Textures[slot];
+                captured.Palettes[slot] = draft.Palettes[slot];
+            }
+            draft = captured;
+            DoctorAppearance.Wear(preview, draft);
+            ShowEditor();
+            Game.DisplayNotification("Roupa copiada para a prévia. Revise e salve como padrão da equipe.");
+        }
+
         private void Save()
         {
             if (!ValidForPreview())
@@ -222,7 +249,7 @@ namespace lumen_sante.Interface
                 Game.DisplayNotification("Falha ao salvar uniforme; cadastro preservado.");
                 return;
             }
-            Game.DisplayNotification("Uniforme salvo.");
+            Game.DisplayNotification("Padrão salvo para esta função e sexo; equipe atualizada.");
             CancelPreview();
             Open();
         }

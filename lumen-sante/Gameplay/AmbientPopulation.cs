@@ -361,6 +361,7 @@ namespace lumen_sante.Gameplay
 
         private bool Spawn(AmbientRole role, Point start, string persistentId, StaffRoster.Member member, bool entering = true)
         {
+            if (role == AmbientRole.Surgeon) return false;
             string model = role == AmbientRole.Doctor ? "s_m_m_doctor_01" : "s_f_y_scrubs_01";
 
             string name = role == AmbientRole.Patient ? null : member?.Name ?? PatientNames.Pick(random, role == AmbientRole.Nurse);

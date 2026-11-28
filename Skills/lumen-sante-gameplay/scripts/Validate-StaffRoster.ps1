@@ -106,6 +106,31 @@ foreach ($property in @('HeadPalette', 'HairPalette')) {
     Assert (!$valid.Invoke($null, @($data))) ("Out-of-range face palette {0} must be rejected." -f $property)
 }
 
+# Existing zero hairstyles are repaired once without replacing custom choices.
+$upgradeHair = $rosterType.GetMethod('UpgradeHair', $flags)
+$data = New-Roster
+Set-Property $data.Staff[0].Face 'Hair' 17
+Assert ($upgradeHair.Invoke($null, @($data))) 'Legacy hair should migrate.'
+Assert ($data.Staff[0].Face.Hair -eq 17) 'Existing nonzero hair should be preserved.'
+Assert (@($data.Staff | Where-Object { $_.Face.Hair -eq 0 }).Count -eq 0) 'Migration should repair zero hairstyles.'
+Assert ($valid.Invoke($null, @($data))) 'Hair migration should preserve a valid roster.'
+Set-Property $data.Staff[1].Face 'Hair' 0
+Assert (!$upgradeHair.Invoke($null, @($data))) 'Migration must not run twice.'
+Assert ($data.Staff[1].Face.Hair -eq 0) 'Subsequent deliberate bald choices should remain unchanged.'
+
+# Embedded defaults must match the four uniforms captured in game.
+$defaultsPath = Join-Path $repositoryRoot 'lumen-sante/Data/StaffUniformDefaults.json'
+$defaults = [IO.File]::ReadAllText($defaultsPath) | ConvertFrom-Json
+Assert ($defaults.Count -eq 4) 'Expected doctor and nurse defaults for both sexes.'
+$defaultUniform = $rosterType.GetMethod('DefaultUniform', $flags)
+foreach ($definition in $defaults) {
+    $outfit = $defaultUniform.Invoke($null, @([string]$definition.Role, [bool]$definition.Female))
+    foreach ($property in 'Pieces','Textures','Palettes','Props','PropTextures') {
+        Assert (($outfit.$property -join ',') -eq ($definition.Outfit.$property -join ',')) ("Embedded default differs: {0}/{1}/{2}" -f $definition.Role,$definition.Female,$property)
+    }
+}
+# Generate invokes native appearance helpers; validate new generation in GTA V.
+
 # A corrupt prior backup must be preserved while a valid roster is saved.
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('lumen-staff-roster-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($tempRoot)

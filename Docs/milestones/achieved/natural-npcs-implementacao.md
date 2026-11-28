@@ -1,6 +1,6 @@
 # Natural NPCs — plano de implementação
 
-Proposta: [natural-npcs.md](natural-npcs.md). Estado: **três ciclos com implementação existente revisada; validação automatizada disponível, aceitação no GTA V e dependências de gameplay pendentes**. Base inicial examinada: `d73d8a8987a728251fc3063cf3a8f7bc20bfc9a5`; revisão retomada de `52c8cd7` em `milestone/natural-npcs`. Não fazer merge, push nem Release no desenvolvimento. Planejamento executado com `gpt-6.1-terra`, esforço `high`; implementação executada com `gpt-6-luna`, esforço `medium` (não `normal`, como preferido pela skill).
+Proposta: [natural-npcs.md](natural-npcs.md). Estado: **encerrada em 28/11/2026 para o escopo entregue e aceito; Release validado**. Base inicial examinada: `d73d8a8987a728251fc3063cf3a8f7bc20bfc9a5`; revisão retomada de `52c8cd7` em `milestone/natural-npcs`. Não fazer merge, push nem Release no desenvolvimento. Planejamento executado com `gpt-6.1-terra`, esforço `high`; implementação executada com `gpt-6-luna`, esforço `medium` (não `normal`, como preferido pela skill).
 
 ## Objetivo e limites
 
@@ -97,6 +97,20 @@ Validação executada em Windows PowerShell 5.1 contra `lumen-sante/bin/Debug/lu
 
 Os três ciclos têm código implementado e revisado para os fluxos existentes, mas permanecem **sem aceitação completa no GTA V**. Esta revisão substitui a alegação anterior de ausência de PowerShell/MSBuild neste ambiente; os registros anteriores descrevem a execução passada. Testes automatizados não exercitam criação real de peds, recuperação de rotas, transições de relógio durante procedimentos, interrupção de gestos, cobertura física com limite quatro ou colisões.
 
-Antes de encerrar formalmente: verificar rostos e uniformes dos dois modelos após reload, prévia/salvar/cancelar/restaurar no menu, semana e salto de relógio, troca durante exames e atendimento, falha de spawn, marcha antes/depois de analgesia, retorno preservando aparência, cumprimentos e telefone sem bloquear corredores, desempenho com jogador distante e limpeza ao descarregar. A proposta permanece em `ideas` conforme a skill de fechamento.
+Antes de encerrar formalmente: verificar rostos e uniformes dos dois modelos após reload, prévia/salvar/cancelar/restaurar no menu, semana e salto de relógio, troca durante exames e atendimento, falha de spawn, marcha antes/depois de analgesia, retorno preservando aparência, cumprimentos e telefone sem bloquear corredores, desempenho com jogador distante e limpeza ao descarregar. Estado histórico anterior ao aceite do usuário; veja o fechamento Release ao final.
 
 Dependências de produto continuam explícitas: não há ator de maca móvel nem evento de emergência que sustente as reações propostas; transporte não ambulante depende de mecanismo clínico próprio. Não foi adicionado um sistema de pausas programadas que reduza cobertura; permanecem os descansos e ações ociosas interrompíveis. Metadados demográficos de doenças continuam estudo opcional, sem alterar o contrato ou os pesos dos JSONs. Navegação nativa alternativa e uniformes definitivos dependem do protótipo no interior do GTA V. Essas partes não são declaradas implementadas nem validadas.
+
+## Fechamento Release — 28/11/2026
+
+Status atual: concluída para o comportamento entregue nos três ciclos, na branch milestone/natural-npcs. O usuário confirmou funcionamento e solicitou fechamento e Release após testar os ajustes de aparência e uniformes. As seções anteriores preservam o histórico e a proposta; este fechamento substitui o estado anterior de aceitação pendente. A confirmação do usuário não é evidência de execução individual de todos os cenários de estresse pelo agente.
+
+Entrega final: cabelos variados, migração única dos estilos zerados e quatro uniformes configurados no jogo, incorporados em Data/StaffUniformDefaults.json sem identidades ou agenda. Os uniformes existentes permanecem preservados. O editor captura a roupa do jogador para prévia e salva por função/sexo. A rotação gira o personagem com câmera fixa.
+
+Por decisão do usuário, cirurgiões não são gerados. Postos existentes tornam-se médicos, mantendo identidade e horários; novos turnos têm três médicos e um profissional de enfermagem. Dados de uniformes de cirurgião legados permanecem legíveis.
+
+Continuam fora da entrega: transporte não ambulante, reações a macas/emergências sem atores correspondentes, pausas programadas que reduzam cobertura, navegação nativa alternativa e metadados demográficos de doenças. Não são declarados implementados ou testados. Os ciclos são encerrados para o escopo efetivamente entregue e aceito, sem transformar esses adiamentos em funcionalidades concluídas.
+
+Build: Skills/lumen-sante-build/scripts/Build-Plugin.ps1 -Configuration Release — passou. DLL: lumen-sante/bin/Release/lumen-sante.dll. Validadores com -AssemblyPath lumen-sante/bin/Release/lumen-sante.dll: StaffRoster, MedicalAgenda, DoctorProfiles, CareAuthority, Workers, DiseaseCatalog e ModularDiseases — todos passaram. O diagnóstico de agenda inválida é um cenário negativo esperado. StaffRoster também confere a migração dos cabelos e os quatro uniformes incorporados.
+
+Distribua DLL Release, RAGENativeUI.dll, lumen-sante.ini e LumenSante/Diseases do diretório Release. Instale mapas, roupas e site pelo OIV geral da raiz. Não distribua o OIV Beta antigo eventualmente remanescente em bin. Não houve merge, push ou publicação neste fechamento.
