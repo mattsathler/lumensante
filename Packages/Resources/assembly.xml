@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.2" id="{A12C4C4B-33E8-4C53-BBEC-A135276D9B89}" target="Five">
+  <metadata>
+    <name>Lumen Santé - Resources</name>
+    <version>
+      <major>1</major>
+      <minor>1</minor>
+    </version>
+    <author>
+      <displayName>G&amp;N Studio (mapa) / Lumen Santé (pacote)</displayName>
+    </author>
+    <description footerLink="" footerLinkTitle="">Hospitais Central Los Santos e St Fiacre, jalecos, site e celular do Lumen Santé. GTA V Legacy. Instale na pasta mods. DLL e doenças são instaladas separadamente.</description>
+  </metadata>
+  <colors>
+    <headerBackground useBlackTextColor="False">$FF23366A</headerBackground>
+    <iconBackground>$FF3B5998</iconBackground>
+  </colors>
+  <content>
+    <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
+      <xml path="common\data\dlclist.xml">
+        <add append="Last" xpath="/SMandatoryPacksData/Paths[not(Item[normalize-space(.)='dlcpacks:/gn_dual_mediccenter/' or normalize-space(.)='dlcpacks:\gn_dual_mediccenter\'])]">
+          <Item>dlcpacks:/gn_dual_mediccenter/</Item>
+        </add>
+      </xml>
+      <archive path="x64\patch\data\cdimages\scaleform_web.rpf" createIfNotExist="False" type="RPF7">
+        <add source="website/www_eyefind_info.gfx">www_eyefind_info.gfx</add>
+        <add source="website/www_lumensante_com.gfx">www_lumensante_com.gfx</add>
+      </archive>
+      <archive path="x64\data\cdimages\scaleform_generic.rpf" createIfNotExist="False" type="RPF7">
+        <add source="phone/cellphone_ifruit.gfx">cellphone_ifruit.gfx</add>
+        <add source="phone/cellphone_badger.gfx">cellphone_badger.gfx</add>
+        <add source="phone/cellphone_facade.gfx">cellphone_facade.gfx</add>
+      </archive>
+      <xml path="common\data\dlclist.xml">
+        <add append="Last" xpath="/SMandatoryPacksData/Paths[not(Item[normalize-space(.)='dlcpacks:/hospital/' or normalize-space(.)='dlcpacks:\hospital\'])]">
+          <Item>dlcpacks:/hospital/</Item>
+        </add>
+      </xml>
+    </archive>
+    <add source="dlc.rpf">update\x64\dlcpacks\gn_dual_mediccenter\dlc.rpf</add>
+    <archive path="update\x64\dlcpacks\mpimportexport\dlc.rpf" createIfNotExist="False" type="RPF7">
+      <archive path="x64\models\cdimages\mpimportexport_male.rpf" createIfNotExist="False" type="RPF7">
+        <add source="male/jbib_000_u.ydd">mp_m_freemode_01_mp_m_importexport_01\jbib_006_u.ydd</add>
+        <add source="male/jbib_diff_000_a_uni.ytd">mp_m_freemode_01_mp_m_importexport_01\jbib_diff_006_a_uni.ytd</add>
+      </archive>
+      <archive path="x64\models\cdimages\mpimportexport_female.rpf" createIfNotExist="False" type="RPF7">
+        <add source="female/jbib_000_u.ydd">mp_f_freemode_01_mp_f_importexport_01\jbib_006_u.ydd</add>
+        <add source="female/jbib_diff_000_a_uni.ytd">mp_f_freemode_01_mp_f_importexport_01\jbib_diff_006_a_uni.ytd</add>
+      </archive>
+    </archive>
+    <add source="maps/hospital/dlc.rpf">update\x64\dlcpacks\hospital\dlc.rpf</add>
+  </content>
+</package>

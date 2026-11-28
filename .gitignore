@@ -11,6 +11,9 @@
 *.pdb
 *.oiv
 *.rpf
+!/Packages/Maps/Hospital-Legacy/dlc.rpf
+!/Packages/Resources/content/dlc.rpf
+!/Lumen Santé - Resources.oiv
 *.dmp
 *.rcr
 *.log
