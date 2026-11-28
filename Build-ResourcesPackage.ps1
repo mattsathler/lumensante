@@ -10,6 +10,18 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if ([IO.Path]::GetExtension($output) -ine '.oiv') { throw 'A saída deve ser .oiv.' }
 [xml]$manifest = [IO.File]::ReadAllText((Join-Path $SourceDirectory 'assembly.xml'))
+$description = $manifest.SelectSingleNode('/package/metadata/description')
+if (!$description -or !$description.HasAttribute('footerLink') -or
+    !$description.HasAttribute('footerLinkTitle') -or
+    !$manifest.SelectSingleNode('/package/colors/headerBackground') -or
+    !$manifest.SelectSingleNode('/package/colors/iconBackground')) {
+    throw 'Metadados OpenIV incompletos no assembly.xml.'
+}
+if ($description.FirstChild.NodeType -ne [System.Xml.XmlNodeType]::CDATA) {
+    $text = $description.InnerText
+    foreach ($child in @($description.ChildNodes)) { [void]$description.RemoveChild($child) }
+    [void]$description.AppendChild($manifest.CreateCDataSection($text))
+}
 $inputs = @{}
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $SourceDirectory 'content') -Recurse -File) {
     $relative = $file.FullName.Substring((Resolve-Path $SourceDirectory).Path.Length + 1).Replace('\','/')

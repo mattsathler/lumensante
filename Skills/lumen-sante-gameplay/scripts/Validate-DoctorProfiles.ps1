@@ -107,7 +107,7 @@ try {
     Assert (Call $firstAgenda Save @()) 'Could not save the new agenda.'
     $profiles = Open-Profiles
     $firstAgenda = Open-Agenda $firstPath
-    Assert (@(Read-Value $firstAgenda Appointments).Count -eq 13) 'New appointments did not survive reload.'
+    Assert (@(Read-Value $firstAgenda Appointments).Count -eq 32) 'New appointments did not survive reload.'
     Assert (@(Read-Value (Open-Agenda $secondPath) Appointments).Count -eq 0) 'The new agenda leaked to another doctor.'
     Assert ([IO.File]::ReadAllText($legacyPath) -eq $legacyContents) 'The previous shared file was changed.'
     Assert (Call $profiles Remove @($two.Id)) 'Could not delete the default doctor.'

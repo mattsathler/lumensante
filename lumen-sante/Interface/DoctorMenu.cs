@@ -154,6 +154,8 @@ namespace lumen_sante.Interface
         private string previewBaseline;
         private bool confirmExitOpen;
         private int previewAngle;
+        private float previewBaseHeading;
+        private Vector3 previewCameraForward;
         private int tattooRegion;
         private bool appliedTattoosOnly;
 
@@ -822,6 +824,8 @@ namespace lumen_sante.Interface
             previousOutfit = DoctorAppearance.CaptureOutfit(player);
             previewPed = player;
             previewAngle = 0;
+            previewBaseHeading = player.Heading;
+            previewCameraForward = NativeFunction.Natives.GET_ENTITY_FORWARD_VECTOR<Vector3>(player);
             tattooRegion = 0;
             appliedTattoosOnly = false;
             return true;
@@ -836,6 +840,7 @@ namespace lumen_sante.Interface
             }
             else if (previewPed != null && previewPed.Exists() && previewPed.IsAlive && Game.LocalPlayer.Character == previewPed)
             {
+                previewPed.Heading = previewBaseHeading;
                 DoctorAppearance.Wear(previewPed, previousOutfit);
             }
             clonePreview = false;
@@ -897,14 +902,11 @@ namespace lumen_sante.Interface
             if (previewPed == null || !previewPed.Exists()) return;
             if (featureCamera == 0) featureCamera = NativeFunction.Natives.CREATE_CAM<int>("DEFAULT_SCRIPTED_CAMERA", true);
             if (featureCamera == 0) return;
-            Vector3 forward = NativeFunction.Natives.GET_ENTITY_FORWARD_VECTOR<Vector3>(previewPed);
+            Vector3 forward = previewCameraForward;
             Vector3 target = NativeFunction.Natives.GET_PED_BONE_COORDS<Vector3>(
                 previewPed, closeUp ? 31086 : 11816, 0f, 0f, 0f);
             float distance = closeUp ? 0.85f : 2.7f;
-            double radians = closeUp ? 0 : previewAngle * Math.PI / 180;
-            float x = (float)(forward.X * Math.Cos(radians) - forward.Y * Math.Sin(radians));
-            float y = (float)(forward.X * Math.Sin(radians) + forward.Y * Math.Cos(radians));
-            Vector3 position = new Vector3(target.X + x * distance, target.Y + y * distance,
+            Vector3 position = new Vector3(target.X + forward.X * distance, target.Y + forward.Y * distance,
                 target.Z + (closeUp ? 0f : 0.15f));
             NativeFunction.Natives.SET_CAM_COORD(featureCamera, position.X, position.Y, position.Z);
             NativeFunction.Natives.POINT_CAM_AT_COORD(featureCamera, target.X, target.Y, target.Z);
@@ -919,7 +921,11 @@ namespace lumen_sante.Interface
             var item = Number("Girar prévia", 0, 345, previewAngle, angle =>
             {
                 previewAngle = angle;
-                StartCamera(false);
+                if (previewPed != null && previewPed.Exists())
+                {
+                    NativeFunction.Natives.CLEAR_PED_LOOK_AT(previewPed);
+                    previewPed.Heading = (previewBaseHeading + angle) % 360f;
+                }
             }, 15);
             item.AllowWrapAround = true;
             item.Formatter = angle => angle + "°";

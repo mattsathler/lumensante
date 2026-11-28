@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Rage;
 using Rage.Native;
@@ -6,13 +7,14 @@ using Point = lumen_sante.Gameplay.HospitalPath.Point;
 
 namespace lumen_sante.Gameplay
 {
-    internal enum AmbientRole { Patient, Nurse, Doctor }
+    internal enum AmbientRole { Patient, Nurse, Doctor, Surgeon }
 
     internal sealed class AmbientPatrol
     {
         private readonly HospitalPath path;
         private readonly Point[] anchors;
         private readonly Random random;
+        private readonly StaffRoster.Member staffProfile;
         private readonly NpcRoute walker = new NpcRoute();
         private Point currentStop;
         private Point reservedAnchor;
@@ -21,17 +23,31 @@ namespace lumen_sante.Gameplay
         private long departureEligibleAt;
         private bool seated;
         private bool assignedToExam;
+        private bool retiring;
+        private AmbientPatrol socialPartner;
+        private long socialUntil;
+        private long nextSocialAllowed;
+        private bool socialGreetingStarted;
+        private AmbientPatrol lookTarget;
+        private AmbientPatrol lookedAtBy;
+        private long nextLookAllowed;
+        private long lookUntil;
+        private long nextHandoverAllowed;
+        private long optionalActionUntil;
+        private bool usingPhone;
         private Travel travel;
         private (string Dictionary, string Clip) lastAnimation;
 
         private enum Travel { Inside, EnteringToDoor, EnteringToReception, LeavingToDoor, LeavingToOutside }
 
-        internal AmbientPatrol(AmbientRole role, string model, HospitalPath path, Point start, Point[] anchors, Random random, string name = null, string staffId = null)
+        internal AmbientPatrol(AmbientRole role, string model, HospitalPath path, Point start, Point[] anchors, Random random, string name = null, string staffId = null, StaffRoster.Member staffProfile = null)
         {
             Role = role;
             Name = name;
             StaffId = staffId;
-            Actor = new HospitalReceptionist(modelName: model, employeeName: name);
+            this.staffProfile = staffProfile;
+            Actor = new HospitalReceptionist(modelName: staffProfile == null ? model :
+                (staffProfile.Female ? "mp_f_freemode_01" : "mp_m_freemode_01"), employeeName: name);
             this.path = path;
             this.anchors = anchors;
             this.random = random;
@@ -42,16 +58,112 @@ namespace lumen_sante.Gameplay
         internal AmbientRole Role { get; }
         internal string Name { get; }
         internal string StaffId { get; }
+        internal StaffRoster.Member StaffMember => staffProfile;
+        internal bool IsDoctor => Role == AmbientRole.Doctor || Role == AmbientRole.Surgeon;
+        internal void SetRetiring(bool value)
+        {
+            bool changed = retiring != value;
+            retiring = value;
+            if (value && changed)
+            {
+                CancelSocial();
+                CancelOptionalAction();
+                CancelLook();
+                // Idle rest must not hold up the next shift; clinical work and
+                // an active route still retain their own completion guards.
+                nextAction = GameClock.NowMilliseconds;
+                departureEligibleAt = GameClock.NowMilliseconds;
+            }
+        }
         internal bool CountsInside => Actor.IsAlive && travel == Travel.Inside;
         internal bool IsEntering => travel == Travel.EnteringToDoor || travel == Travel.EnteringToReception;
         internal bool IsLeaving => travel == Travel.LeavingToDoor || travel == Travel.LeavingToOutside;
         internal bool CanLeave => CountsInside && !walker.IsWalking &&
-            !assignedToExam && GameClock.NowMilliseconds >= Math.Max(nextAction, departureEligibleAt);
-        internal bool CanTakeExam => Role == AmbientRole.Nurse && CountsInside && !assignedToExam && !walker.IsWalking;
-        internal bool CanTakeDoctorWork => Role == AmbientRole.Doctor && CountsInside && !assignedToExam && !walker.IsWalking;
+            !assignedToExam && socialPartner == null && GameClock.NowMilliseconds >= Math.Max(nextAction, departureEligibleAt);
+        internal bool CanTakeExam => Role == AmbientRole.Nurse && CountsInside && !retiring && !assignedToExam && !walker.IsWalking;
+        internal bool CanTakeDoctorWork => IsDoctor && CountsInside && !retiring && !assignedToExam && !walker.IsWalking;
+
+        internal void TryStartWalkingGlance(AmbientPatrol other)
+        {
+            long now = GameClock.NowMilliseconds;
+            if (other == null || other == this || Role == AmbientRole.Patient || !walker.IsWalking ||
+                !Actor.IsAlive || lookTarget != null || lookedAtBy != null || now < nextLookAllowed ||
+                other.Role == AmbientRole.Patient || !other.Actor.IsAlive || !other.walker.IsWalking ||
+                other.lookTarget != null || other.lookedAtBy != null) return;
+            float distanceSquared = (Actor.Actor.Position - other.Actor.Actor.Position).LengthSquared();
+            if (distanceSquared < 9f || distanceSquared > 100f) return;
+
+            try
+            {
+                NativeFunction.Natives.TASK_LOOK_AT_ENTITY(Actor.Actor, other.Actor.Actor, 1200, 2048, 3);
+                lookTarget = other;
+                other.lookedAtBy = this;
+                lookUntil = now + GameClock.FromRealMilliseconds(1200);
+                other.lookUntil = lookUntil;
+                nextLookAllowed = now + GameClock.FromRealMilliseconds(random.Next(25000, 50001));
+            }
+            catch (Exception error)
+            {
+                Game.LogTrivial("[Lumen Santé] Olhar contextual não iniciado: " + error.Message);
+            }
+        }
+
+        internal bool TryStartSocialWith(AmbientPatrol other)
+        {
+            long now = GameClock.NowMilliseconds;
+            if (other == null || other == this || Role == AmbientRole.Patient || other.Role == AmbientRole.Patient ||
+                !CanStartSocial(now) || !other.CanStartSocial(now) || currentStop == other.currentStop ||
+                currentStop.SeatedAnchor.HasValue || (Actor.Actor.Position - other.Actor.Actor.Position).LengthSquared() > 16f)
+                return false;
+
+            return StartSocialInteraction(other, now);
+        }
+
+        internal bool TryStartHandoverWith(AmbientPatrol incoming)
+        {
+            long now = GameClock.NowMilliseconds;
+            if (incoming == null || incoming == this || staffProfile == null || incoming.staffProfile == null ||
+                !retiring || incoming.retiring || Role != incoming.Role || !CanWaitForHandover(now) ||
+                !incoming.CanWaitForHandover(now) || now < nextHandoverAllowed || now < incoming.nextHandoverAllowed ||
+                (Actor.Actor.Position - incoming.Actor.Actor.Position).LengthSquared() > 16f)
+                return false;
+
+            if (!StartSocialInteraction(incoming, now)) return false;
+            nextHandoverAllowed = incoming.nextHandoverAllowed = now + GameClock.Minutes(10);
+            return true;
+        }
+
+        private bool StartSocialInteraction(AmbientPatrol other, long now)
+        {
+
+            try
+            {
+                const string dictionary = "gestures@m@standing@casual";
+                HospitalReceptionist.LoadAnimation(dictionary);
+                socialPartner = other;
+                other.socialPartner = this;
+                socialGreetingStarted = other.socialGreetingStarted = false;
+                socialUntil = other.socialUntil = now + GameClock.FromRealMilliseconds(700);
+                Actor.Actor.Tasks.Clear();
+                other.Actor.Actor.Tasks.Clear();
+                NativeFunction.Natives.TASK_LOOK_AT_ENTITY(Actor.Actor, other.Actor.Actor, 700, 2048, 3);
+                NativeFunction.Natives.TASK_LOOK_AT_ENTITY(other.Actor.Actor, Actor.Actor, 700, 2048, 3);
+                return true;
+            }
+            catch (Exception error)
+            {
+                CancelSocial();
+                other.CancelSocial();
+                Game.LogTrivial("[Lumen Santé] Interação breve entre funcionários não iniciada: " + error.Message);
+                return false;
+            }
+        }
 
         internal Point AssignToExam()
         {
+            CancelSocial();
+            CancelOptionalAction();
+            CancelLook();
             LeaveStop(Actor.Actor);
             assignedToExam = true;
             return currentStop;
@@ -62,6 +174,12 @@ namespace lumen_sante.Gameplay
             currentStop = point;
             assignedToExam = false;
             nextAction = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(2000);
+        }
+
+        internal void RefreshUniform(string role, bool female)
+        {
+            if (staffProfile == null || staffProfile.Role != role || staffProfile.Female != female || !Actor.IsAlive) return;
+            DoctorAppearance.Wear(Actor.Actor, staffProfile.Uniform);
         }
 
         internal void Start(bool entering = false)
@@ -76,7 +194,12 @@ namespace lumen_sante.Gameplay
                 {
                     Actor.CreateStanding(currentStop.Position, currentStop.Heading);
                 }
-                if (Role != AmbientRole.Patient)
+                if (staffProfile != null)
+                {
+                    DoctorAppearance.Apply(Actor.Actor, staffProfile.Face);
+                    DoctorAppearance.Wear(Actor.Actor, staffProfile.Uniform);
+                }
+                else if (Role != AmbientRole.Patient)
                 {
                     NativeFunction.Natives.SET_PED_RANDOM_COMPONENT_VARIATION(Actor.Actor, false);
                 }
@@ -113,6 +236,7 @@ namespace lumen_sante.Gameplay
                 return false;
             }
 
+            CancelOptionalAction();
             FollowPortal(HospitalStaffRoutes.HospitalDoor, Travel.LeavingToDoor);
             return true;
         }
@@ -121,6 +245,7 @@ namespace lumen_sante.Gameplay
         {
             if (!Actor.IsAlive)
             {
+                CancelLook();
                 walker.Clear();
                 LeaveStop(Actor.Actor);
                 return;
@@ -131,8 +256,29 @@ namespace lumen_sante.Gameplay
                 return;
             }
 
+            if (usingPhone)
+            {
+                if (GameClock.NowMilliseconds < optionalActionUntil) return;
+                usingPhone = false;
+                RestAtAnchor(Actor.Actor);
+                return;
+            }
+
+            if (socialPartner != null)
+            {
+                if (!Actor.IsAlive || !socialPartner.Actor.IsAlive) CancelSocial();
+                else if (GameClock.NowMilliseconds >= socialUntil && !socialGreetingStarted)
+                {
+                    StartSocialGreeting();
+                    return;
+                }
+                else if (GameClock.NowMilliseconds >= socialUntil) FinishSocial();
+                else return;
+            }
+
             Ped ped = Actor.Actor;
             long now = GameClock.NowMilliseconds;
+            if ((lookTarget != null || lookedAtBy != null) && now >= lookUntil) CancelLook();
             if (!walker.IsWalking)
             {
                 if (now >= nextAction)
@@ -147,6 +293,7 @@ namespace lumen_sante.Gameplay
                     }
                     else
                     {
+                        if (TryStartPhoneAction(ped)) return;
                         FindNextDestination(ped);
                     }
                 }
@@ -191,9 +338,141 @@ namespace lumen_sante.Gameplay
 
         internal void Clear()
         {
+            CancelSocial();
+            CancelOptionalAction();
+            CancelLook();
             walker.Clear();
             ReleaseAnchor();
             Actor.Clear();
+        }
+
+        private bool CanStartSocial(long now) => Actor.IsAlive && Role != AmbientRole.Patient && CountsInside &&
+            !retiring && !assignedToExam && socialPartner == null && !usingPhone && !walker.IsWalking &&
+            currentStop.IsAnchor && reservedAnchor == currentStop && !currentStop.SeatedAnchor.HasValue &&
+            now >= nextAction && now >= nextSocialAllowed;
+
+        private bool CanWaitForHandover(long now) => Actor.IsAlive && Role != AmbientRole.Patient && CountsInside &&
+            !assignedToExam && socialPartner == null && !usingPhone && !walker.IsWalking &&
+            currentStop.IsAnchor && reservedAnchor == currentStop && !currentStop.SeatedAnchor.HasValue &&
+            now >= nextAction && now >= nextSocialAllowed;
+
+        private void FinishSocial()
+        {
+            AmbientPatrol partner = socialPartner;
+            socialPartner = null;
+            socialGreetingStarted = false;
+            if (Actor.IsAlive)
+            {
+                Actor.Actor.Tasks.Clear();
+                Actor.Actor.Tasks.StandStill(500);
+                nextAction = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(500);
+                nextSocialAllowed = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(random.Next(45000, 90001));
+            }
+            if (partner != null && partner.socialPartner == this) partner.FinishSocialPartner(this);
+        }
+
+        private void FinishSocialPartner(AmbientPatrol partner)
+        {
+            if (socialPartner != partner) return;
+            socialPartner = null;
+            socialGreetingStarted = false;
+            if (Actor.IsAlive)
+            {
+                Actor.Actor.Tasks.Clear();
+                Actor.Actor.Tasks.StandStill(500);
+                nextAction = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(500);
+                nextSocialAllowed = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(random.Next(45000, 90001));
+            }
+        }
+
+        private void CancelSocial()
+        {
+            AmbientPatrol partner = socialPartner;
+            if (socialPartner == null) return;
+            socialPartner = null;
+            socialGreetingStarted = false;
+            if (Actor.IsAlive)
+            {
+                Actor.Actor.Tasks.Clear();
+                Actor.Actor.Tasks.StandStill(500);
+            }
+            if (partner != null && partner.socialPartner == this)
+            {
+                partner.socialPartner = null;
+                partner.socialGreetingStarted = false;
+                if (partner.Actor.IsAlive)
+                {
+                    partner.Actor.Actor.Tasks.Clear();
+                    partner.Actor.Actor.Tasks.StandStill(500);
+                }
+            }
+        }
+
+        private void StartSocialGreeting()
+        {
+            AmbientPatrol partner = socialPartner;
+            if (partner == null || !Actor.IsAlive || !partner.Actor.IsAlive)
+            {
+                CancelSocial();
+                return;
+            }
+
+            const string dictionary = "gestures@m@standing@casual";
+            const string clip = "gesture_hello";
+            Actor.Actor.Tasks.Clear();
+            partner.Actor.Actor.Tasks.Clear();
+            NativeFunction.Natives.TASK_PLAY_ANIM(Actor.Actor, dictionary, clip, 4f, -4f, 1500, 0, 0f, false, false, false);
+            NativeFunction.Natives.TASK_PLAY_ANIM(partner.Actor.Actor, dictionary, clip, 4f, -4f, 1500, 0, 0f, false, false, false);
+            socialGreetingStarted = partner.socialGreetingStarted = true;
+            socialUntil = partner.socialUntil = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(1500);
+        }
+
+        private bool TryStartPhoneAction(Ped ped)
+        {
+            long now = GameClock.NowMilliseconds;
+            if (Role == AmbientRole.Patient || retiring || assignedToExam || usingPhone ||
+                !currentStop.IsAnchor || reservedAnchor != currentStop || currentStop.SeatedAnchor.HasValue ||
+                random.Next(4) != 0) return false;
+            try
+            {
+                ped.Tasks.Clear();
+                NativeFunction.Natives.TASK_USE_MOBILE_PHONE_TIMED(ped, 5000);
+                usingPhone = true;
+                optionalActionUntil = now + GameClock.FromRealMilliseconds(5000);
+                return true;
+            }
+            catch (Exception error)
+            {
+                ped.Tasks.Clear();
+                nextAction = now + GameClock.FromRealMilliseconds(10000);
+                Game.LogTrivial("[Lumen Santé] Uso opcional de telefone não iniciado: " + error.Message);
+                return false;
+            }
+        }
+
+        private void CancelOptionalAction()
+        {
+            if (!usingPhone) return;
+            usingPhone = false;
+            optionalActionUntil = 0;
+            if (Actor.IsAlive) Actor.Actor.Tasks.Clear();
+        }
+
+        private void CancelLook()
+        {
+            AmbientPatrol target = lookTarget;
+            AmbientPatrol viewer = lookedAtBy;
+            lookTarget = null;
+            lookedAtBy = null;
+            lookUntil = 0;
+            if (target != null && target.lookedAtBy == this) target.lookedAtBy = null;
+            if (viewer != null && viewer.lookTarget == this)
+            {
+                viewer.lookTarget = null;
+                viewer.lookUntil = 0;
+                if (viewer.Actor.IsAlive) NativeFunction.Natives.TASK_CLEAR_LOOK_AT(viewer.Actor.Actor);
+            }
+            if (Actor.IsAlive) NativeFunction.Natives.TASK_CLEAR_LOOK_AT(Actor.Actor);
         }
 
         private void SetDepartureTime() =>
@@ -215,8 +494,11 @@ namespace lumen_sante.Gameplay
 
         private void FindNextDestination(Ped ped)
         {
-            var available = anchors.Where(anchor => anchor != currentStop && !path.IsAnchorReserved(anchor))
-                .OrderBy(_ => random.Next());
+            Point[] openAnchors = anchors.Where(anchor => anchor != currentStop && !path.IsAnchorReserved(anchor)).ToArray();
+            Point[] preferredAnchors = openAnchors.Where(IsRoleAppropriateAnchor).ToArray();
+            IEnumerable<Point> available = preferredAnchors.Length > 0 && random.Next(4) != 0
+                ? preferredAnchors.OrderBy(_ => random.Next()).Concat(openAnchors.Except(preferredAnchors).OrderBy(_ => random.Next()))
+                : openAnchors.OrderBy(_ => random.Next());
             foreach (Point anchor in available)
             {
                 Point[] waypoints = path.FindRoute(currentStop, anchor);
@@ -242,8 +524,21 @@ namespace lumen_sante.Gameplay
             }
         }
 
+        private bool IsRoleAppropriateAnchor(Point anchor)
+        {
+            string name = anchor.Name ?? string.Empty;
+            if (Role == AmbientRole.Nurse)
+                return name.IndexOf("funcionários", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("recovery room", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (IsDoctor)
+                return name.IndexOf("doctor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("funcionários", StringComparison.OrdinalIgnoreCase) >= 0;
+            return false;
+        }
+
         private void FollowRoute(Ped ped, Point[] waypoints)
         {
+            CancelLook();
             destination = waypoints[waypoints.Length - 1];
             walker.Start(ped, currentStop, waypoints);
         }

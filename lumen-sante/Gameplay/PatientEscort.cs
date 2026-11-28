@@ -21,15 +21,22 @@ namespace lumen_sante.Gameplay
         private bool collected;
         private bool released;
         private readonly Point nurseOrigin;
+        private readonly float patientSpeed;
+        private readonly int? painIntensity;
+        private readonly Func<int?> painIntensityProvider;
         internal Point RetryPickup => collected ? walker.LastGraphPoint ?? pickup : pickup;
 
-        internal PatientEscort(HospitalPath path, AmbientPatrol nurse, Ped patient, Point pickup, Point destination)
+        internal PatientEscort(HospitalPath path, AmbientPatrol nurse, Ped patient, Point pickup, Point destination,
+            int? painIntensity = null, Func<int?> painIntensityProvider = null)
         {
             this.path = path;
             this.nurse = nurse;
             this.patient = patient;
             this.pickup = pickup;
             this.destination = destination;
+            this.painIntensityProvider = painIntensityProvider;
+            this.painIntensity = painIntensityProvider == null ? painIntensity : painIntensityProvider();
+            patientSpeed = NpcWalking.SpeedForPain(this.painIntensity);
             Point origin = nurse.AssignToExam();
             nurseOrigin = origin;
             try
@@ -69,7 +76,9 @@ namespace lumen_sante.Gameplay
             if (!patientStarted && (nurseArrived || (nurse.Actor.Actor.Position - pickup.Position).LengthSquared() > 1f))
             {
                 patientStarted = true;
-                if (escortRoute.Length > 0) patientWalk.Start(patient, pickup, escortRoute, teleportOnTimeout: true);
+                if (escortRoute.Length > 0) patientWalk.Start(patient, pickup, escortRoute, teleportOnTimeout: true,
+                    speed: patientSpeed, painIntensity: painIntensity, applyClinicalGait: true,
+                    painIntensityProvider: painIntensityProvider);
             }
             NativeFunction.Natives.SET_ENTITY_NO_COLLISION_ENTITY(patient, nurse.Actor.Actor, true);
             bool patientArrived = patientStarted && (!patientWalk.IsWalking || patientWalk.Update(patient));

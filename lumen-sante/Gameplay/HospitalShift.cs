@@ -100,6 +100,8 @@ namespace lumen_sante.Gameplay
             internal long NextNurseVisitAt;
             internal long NextRestoreAt;
             internal string Name;
+            internal bool Female;
+            internal int? Age;
             internal int DiagnosticRoomIndex;
             internal int InpatientRoomIndex = -1;
             internal Blip Blip;
@@ -162,8 +164,10 @@ namespace lumen_sante.Gameplay
             var menu = new UIMenu("Lumen Santé", "Central Los Santos Medical Center");
             var shiftAction = MenuPalette.Item("Iniciar plantão", ActionTone.Accent);
             var callPatient = MenuPalette.Item("Chamar paciente", ActionTone.Accent, enabled: false);
+            var uniformEditorAction = MenuPalette.Item("Uniformes da equipe", ActionTone.Neutral);
             menu.AddItem(shiftAction);
             menu.AddItem(callPatient);
+            menu.AddItem(uniformEditorAction);
             var roomStatusItems = DiagnosticRooms.Select(room => MenuPalette.Item(room.Name, enabled: false)).ToArray();
             foreach (UIMenuItem status in roomStatusItems)
             {
@@ -220,6 +224,8 @@ namespace lumen_sante.Gameplay
             string activeExamClip = null;
             HospitalComputer hospitalComputer = null;
             DoctorMenu doctors = null;
+            UniformMenu uniformMenu = null;
+            Action<string, bool> refreshRosterUniform = null;
             bool hospitalWebsiteObserved = false;
             bool hospitalSceneReady = false;
             int hospitalBrowserHandle = 0;
@@ -440,7 +446,7 @@ namespace lumen_sante.Gameplay
 
             void RefreshPatientList() => hospitalComputer.SetPatients(GetAccessiblePatients());
 
-            PatientCase RegisterReceptionPatient(Ped patient, string scheduledName = null)
+            PatientCase RegisterReceptionPatient(Ped patient, string scheduledName = null, int? scheduledAge = null, bool? scheduledFemale = null)
             {
                 PatientCase admission = dischargedCases.FirstOrDefault(candidate => candidate.AwaitingReturn && candidate.Ped == patient);
                 if (admission == null)
@@ -450,11 +456,13 @@ namespace lumen_sante.Gameplay
                         Ped = patient,
                         Model = patient.Model,
                         Appearance = new PatientAppearance.Snapshot(patient),
+                        Female = scheduledFemale ?? !patient.IsMale,
+                        Age = scheduledAge ?? PatientAppearance.AgeForModel(patient.Model, random),
                         Name = scheduledName ?? PatientNames.Pick(random, !patient.IsMale),
                         Disease = DiseaseCatalog.Pick(random),
                         RiskLevel = random.Next(1, 6)
                     };
-                    admission.Orders = new ExamOrders(admission.Name, "Recepção", admission.Disease.Id, new PatientProfile(random));
+                    admission.Orders = new ExamOrders(admission.Name, "Recepção", admission.Disease.Id, new PatientProfile(random, admission.Age.Value));
                     admission.Vitals = admission.Disease.Stages[admission.SeverityIndex].SampleVitals(random);
                     admission.LastWorkerVisit = GameClock.NowMilliseconds;
                 }
@@ -616,7 +624,10 @@ namespace lumen_sante.Gameplay
                 NpcWalking.TeleportToWaypoint(admission.Ped, origin.Position);
                 admission.ConsultationChairWalk = new NpcRoute();
                 admission.ConsultationChairWalk.Start(admission.Ped, origin,
-                    route.Concat(new[] { access.Chair }).ToArray(), teleportOnTimeout: true);
+                    route.Concat(new[] { access.Chair }).ToArray(), teleportOnTimeout: true,
+                    speed: NpcWalking.SpeedForPain(admission.Orders.ClinicalState.PainIntensity),
+                    painIntensity: admission.Orders.ClinicalState.PainIntensity, applyClinicalGait: true,
+                    painIntensityProvider: () => admission.Orders.ClinicalState.PainIntensity);
             }
 
             void UpdateConsultationArrival()
@@ -739,7 +750,10 @@ namespace lumen_sante.Gameplay
                 NativeFunction.Natives.SET_ENTITY_COLLISION(admission.Ped, true, true);
                 NpcWalking.TeleportToWaypoint(admission.Ped, origin.Position);
                 admission.InpatientTransfer = new NpcRoute();
-                admission.InpatientTransfer.Start(admission.Ped, origin, waypoints, teleportOnTimeout: false);
+                admission.InpatientTransfer.Start(admission.Ped, origin, waypoints, teleportOnTimeout: false,
+                    speed: NpcWalking.SpeedForPain(admission.Orders.ClinicalState.PainIntensity),
+                    painIntensity: admission.Orders.ClinicalState.PainIntensity, applyClinicalGait: true,
+                    painIntensityProvider: () => admission.Orders.ClinicalState.PainIntensity);
                 admission.InpatientRoomIndex = roomIndex;
                 admission.TransferRequestedByPlayer = !autonomous;
                 admission.Location = PatientLocation.WalkingToInpatientBed;
@@ -829,7 +843,10 @@ namespace lumen_sante.Gameplay
                     NativeFunction.Natives.SET_ENTITY_COLLISION(admission.Ped, true, true);
                     NpcWalking.TeleportToWaypoint(admission.Ped, origin.Position);
                     var transfer = new NpcRoute();
-                    transfer.Start(admission.Ped, origin, waypoints, teleportOnTimeout: false);
+                    transfer.Start(admission.Ped, origin, waypoints, teleportOnTimeout: false,
+                        speed: NpcWalking.SpeedForPain(admission.Orders.ClinicalState.PainIntensity),
+                        painIntensity: admission.Orders.ClinicalState.PainIntensity, applyClinicalGait: true,
+                        painIntensityProvider: () => admission.Orders.ClinicalState.PainIntensity);
 
                     admission.InpatientTransfer = transfer;
                     admission.InpatientRoomIndex = targetIndex;
@@ -958,7 +975,10 @@ namespace lumen_sante.Gameplay
                 NativeFunction.Natives.SET_ENTITY_COLLISION(admission.Ped, true, true);
                 NpcWalking.TeleportToWaypoint(admission.Ped, origin.Position);
                 admission.DischargeWalk = new NpcRoute();
-                admission.DischargeWalk.Start(admission.Ped, origin, new[] { origin }.Concat(exit).ToArray());
+                admission.DischargeWalk.Start(admission.Ped, origin, new[] { origin }.Concat(exit).ToArray(),
+                    speed: NpcWalking.SpeedForPain(admission.Orders.ClinicalState.PainIntensity),
+                    painIntensity: admission.Orders.ClinicalState.PainIntensity, applyClinicalGait: true,
+                    painIntensityProvider: () => admission.Orders.ClinicalState.PainIntensity);
                 if (admission.InpatientRoomIndex >= 0) inpatients[admission.InpatientRoomIndex] = null;
                 else consultations[admission.DiagnosticRoomIndex] = null;
                 admission.InpatientRoomIndex = -1;
@@ -1085,6 +1105,7 @@ namespace lumen_sante.Gameplay
             {
                 Orders = admission.Orders.Capture(GameClock.NowMilliseconds, agendaNow),
                 Risk = admission.RiskLevel, Model = admission.Model.Hash, Outfit = admission.Appearance?.Capture(),
+                Age = admission.Age, Female = admission.Female,
                 NextEvolutionTicks = admission.NextSeverityAt <= 0 ? 0 : agendaNow.Ticks +
                     Math.Min((DateTime.MaxValue.Ticks - agendaNow.Ticks) / TimeSpan.TicksPerMillisecond,
                         Math.Max(0, admission.NextSeverityAt - GameClock.NowMilliseconds)) * TimeSpan.TicksPerMillisecond,
@@ -1094,14 +1115,17 @@ namespace lumen_sante.Gameplay
             bool SaveAgenda(Guid onlyOwner = default(Guid))
             {
                 if (agendaNow == default(DateTime)) return false;
-                foreach (PatientCase patient in cases.Concat(dischargedCases).Where(patient => patient?.AgendaRecord == true).Distinct())
+                if (onlyOwner != Guid.Empty && (!agendas.TryGetValue(onlyOwner, out MedicalAgenda requestedAgenda) || !requestedAgenda.Available))
+                    return false;
+                foreach (PatientCase patient in cases.Concat(dischargedCases).Concat(receptionCases.Values)
+                    .Where(patient => patient?.AgendaRecord == true).Distinct())
                     if ((onlyOwner == Guid.Empty || patient.AgendaOwner == onlyOwner) &&
                         agendas.TryGetValue(patient.AgendaOwner, out MedicalAgenda ownerAgenda))
                         ownerAgenda.UpdateRecord(CaptureAgendaRecord(patient));
                 bool saved = true;
                 foreach (var entry in agendas)
-                    if ((onlyOwner == Guid.Empty || entry.Key == onlyOwner) && entry.Value.Available)
-                        saved = entry.Value.Save() && saved;
+                    if (onlyOwner == Guid.Empty || entry.Key == onlyOwner)
+                        saved = entry.Value.Available && entry.Value.Save() && saved;
                 return saved;
             }
 
@@ -1143,7 +1167,10 @@ namespace lumen_sante.Gameplay
                     var restoredCase = new PatientCase
                     {
                         AgendaOwner = owner, OutsideHospital = true, Deceased = record.Deceased,
-                        Name = record.Orders.Name, Disease = disease, Model = new Model(record.Model),
+                        Name = record.Orders.Name,
+                        Female = record.Female ?? PatientAppearance.FemaleForModel(new Model(record.Model)) ?? false,
+                        Age = record.Age ?? record.Orders.Age,
+                        Disease = disease, Model = new Model(record.Model),
                         Appearance = record.Outfit?.Length == 52 ? new PatientAppearance.Snapshot(record.Outfit) : null,
                         RiskLevel = disease == null ? 1 : Math.Max(1, Math.Min(record.Risk, disease.Stages.Count - 1)),
                         NextSeverityAt = disease == null ? 0 : GameClock.NowMilliseconds + (hasFollowUp && record.NextEvolutionTicks > 0
@@ -1261,14 +1288,33 @@ namespace lumen_sante.Gameplay
                         continue;
                     }
                     if (archived?.DischargeWalk != null) continue;
+                    if (archived == null)
+                    {
+                        if (!item.Age.HasValue) item.Age = PatientAppearance.PickAge(random);
+                        if (item.Model == 0) item.Model = PatientAppearance.ScheduledModel(item.Female, item.Age.Value, random).Hash;
+                        if (!SaveAgenda(owner))
+                        {
+                            Game.LogTrivial("[Lumen Santé] Chegada adiada: não foi possível persistir o perfil visual do paciente agendado.");
+                            break;
+                        }
+                    }
                     Point spawn = HospitalStaffRoutes.PatientSpawn;
                     Ped arriving = null;
                     try
                     {
-                        arriving = new Ped(archived?.Model ?? PatientAppearance.ScheduledModel(item.Female),
+                        arriving = new Ped(archived?.Model ?? new Model(item.Model != 0 ? item.Model :
+                            PatientAppearance.ScheduledModel(item.Female, item.Age ?? 50).Hash),
                             spawn.Position, spawn.Heading);
                         if (!arriving.Exists()) throw new InvalidOperationException("NPC indisponível.");
-                        archived?.Appearance?.Apply(arriving);
+                        if (archived != null) archived.Appearance?.Apply(arriving);
+                        else if (item.Outfit?.Length == 52) new PatientAppearance.Snapshot(item.Outfit).Apply(arriving);
+                        else
+                        {
+                            PatientAppearance.RandomizeAppearance(arriving);
+                            item.Model = arriving.Model.Hash;
+                            item.Outfit = new PatientAppearance.Snapshot(arriving).Capture();
+                            if (!SaveAgenda(owner)) throw new InvalidOperationException("Não foi possível persistir o perfil visual do paciente.");
+                        }
                         waitingRoom.ReceiveReturningPatient(arriving);
                     }
                     catch (InvalidOperationException error)
@@ -1283,7 +1329,8 @@ namespace lumen_sante.Gameplay
                         archived.Ped = arriving;
                         archived.AwaitingReturn = true;
                     }
-                    PatientCase patientCase = RegisterReceptionPatient(arriving, item.Name);
+                    PatientCase patientCase = RegisterReceptionPatient(arriving, item.Name,
+                        archived?.Age ?? item.Age, archived?.Female ?? item.Female);
                     if (!patientCase.HasVitals)
                     {
                         patientCase.Vitals = patientCase.Disease.Stages[patientCase.SeverityIndex].SampleVitals(random);
@@ -1881,6 +1928,17 @@ namespace lumen_sante.Gameplay
             shiftAction.Activated += (sender, item) => ToggleShift(Game.LocalPlayer.Character);
 
             doctors = new DoctorMenu(menuPool, doctorProfiles, () => shiftPlayer != null, ArchiveDoctor);
+            uniformMenu = new UniformMenu(menuPool, population.Roster);
+            if (population.Roster != null)
+            {
+                refreshRosterUniform = (role, female) => population.RefreshUniform(role, female);
+                population.Roster.UniformChanged += refreshRosterUniform;
+            }
+            uniformEditorAction.Activated += (sender, item) =>
+            {
+                menu.Visible = false;
+                uniformMenu.Open();
+            };
             workers = new WorkerCoordinator(routes.Path, population, waitingRoom, consultations, doctorAccess,
                 inpatientRoomDestinations,
                 () => cases.Where(patient => patient != null).ToArray(), CallPatientToRoom, AdmitPatient, DischargePatient,
@@ -2360,6 +2418,7 @@ namespace lumen_sante.Gameplay
                     }
 
                     doctors.ProcessCloseShortcut();
+                    uniformMenu.ProcessCloseShortcut();
                     GameClock.Update();
                     if (Game.IsPaused)
                     {
@@ -2825,6 +2884,9 @@ namespace lumen_sante.Gameplay
                 UpdateDoctorAnimation(null, null, null);
                 menu.Visible = false;
                 doctors.Close();
+                uniformMenu.Close();
+                if (population.Roster != null && refreshRosterUniform != null)
+                    population.Roster.UniformChanged -= refreshRosterUniform;
                 hospitalComputer.Close();
                 SaveAgenda();
                 ClearAllAdmissions();

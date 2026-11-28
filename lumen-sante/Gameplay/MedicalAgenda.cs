@@ -21,6 +21,9 @@ namespace lumen_sante.Gameplay
             public long Due { get; set; }
             public string Name { get; set; }
             public bool Female { get; set; }
+            public int? Age { get; set; }
+            public uint Model { get; set; }
+            public int[] Outfit { get; set; }
             public bool FollowUp { get; set; }
             public Status State { get; set; }
             internal DateTime Date => new DateTime(Due);
@@ -35,6 +38,8 @@ namespace lumen_sante.Gameplay
             public uint Model { get; set; }
             public int[] Outfit { get; set; }
             public bool Deceased { get; set; }
+            public int? Age { get; set; }
+            public bool? Female { get; set; }
         }
 
         public sealed class SavedVitals
@@ -77,9 +82,11 @@ namespace lumen_sante.Gameplay
                     loaded.GeneratedThrough < 0 || loaded.GeneratedThrough > DateTime.MaxValue.Ticks ||
                     loaded.Appointments.Any(item => item == null || item.Id == Guid.Empty ||
                         item.Due <= 0 || item.Due > DateTime.MaxValue.Ticks || !Enum.IsDefined(typeof(Status), item.State) ||
-                        string.IsNullOrWhiteSpace(item.Name)) ||
+                        string.IsNullOrWhiteSpace(item.Name) || (item.Age.HasValue && (item.Age.Value < 18 || item.Age.Value > 89)) ||
+                        (item.Outfit != null && item.Outfit.Length != 52)) ||
                     loaded.Appointments.Select(item => item.Id).Distinct().Count() != loaded.Appointments.Count ||
                     loaded.Records.Any(record => record?.Orders == null || !record.Orders.IsValid() ||
+                        (record.Age.HasValue && (record.Age.Value < 18 || record.Age.Value > 89)) ||
                         record.NextEvolutionTicks < 0 || record.NextEvolutionTicks > DateTime.MaxValue.Ticks) ||
                     loaded.Records.Select(item => item.Orders.Id).Distinct().Count() != loaded.Records.Count ||
                     loaded.Appointments.Any(item => (item.FollowUp || item.PatientId != Guid.Empty) &&
@@ -123,7 +130,12 @@ namespace lumen_sante.Gameplay
                     DateTime slot = day.AddHours(hour);
                     if (slot <= now || SlotOccupied(slot)) continue;
                     bool female = random.Next(2) == 0;
-                    data.Appointments.Add(new Appointment { Due = slot.Ticks, Female = female, Name = PatientNames.Pick(random, female) });
+                    int age = random.Next(18, 90);
+                    data.Appointments.Add(new Appointment
+                    {
+                        Due = slot.Ticks, Female = female, Age = age,
+                        Name = PatientNames.Pick(random, female)
+                    });
                 }
                 data.GeneratedThrough = day.AddDays(1).Ticks;
             }
@@ -141,11 +153,19 @@ namespace lumen_sante.Gameplay
             UpdateRecord(record);
             var item = new Appointment
             {
-                PatientId = record.Orders.Id, Name = record.Orders.Name, FollowUp = true, Due = slot.Ticks
+                PatientId = record.Orders.Id, Name = record.Orders.Name,
+                Female = record.Female ?? (record.Model == 0 ? false : FemaleForSavedModel(record.Model)),
+                Age = record.Age ?? (record.Orders.Age >= 18 && record.Orders.Age <= 89 ? (int?)record.Orders.Age : null),
+                Model = record.Model, Outfit = record.Outfit,
+                FollowUp = true, Due = slot.Ticks
             };
             data.Appointments.Add(item);
             return item;
         }
+
+        // Keep native model inspection out of calendar operations with no saved ped.
+        private static bool FemaleForSavedModel(uint model) =>
+            PatientAppearance.FemaleForModel(new Rage.Model(model)) ?? false;
 
         internal void UpdateRecord(Record record)
         {
