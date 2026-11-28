@@ -6,6 +6,8 @@ Consulte a skill local correspondente ao trabalho, lendo apenas as referências 
 
 - Planejamento e implementação de milestones — `Skills/lumen-sante-milestone/SKILL.md`.
 - Fechamento de milestones e build Release — `Skills/lumen-sante-fechar-milestone/SKILL.md`.
+- Mapas DLC Legacy e instaladores OIV — `Skills/lumen-sante-dlc-maps/SKILL.md`.
+
 - Interface, computador e ícones — `Skills/lumen-sante-interface/SKILL.md`.
 - Compilação e validação da DLL — `Skills/lumen-sante-build/SKILL.md`.
 - Plantão, NPCs, rotas e leitos — `Skills/lumen-sante-gameplay/SKILL.md`.
