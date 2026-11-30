@@ -9,7 +9,7 @@ using Point = lumen_sante.Gameplay.HospitalPath.Point;
 
 namespace lumen_sante.Gameplay
 {
-    internal static partial class HospitalShift
+    internal sealed partial class HospitalShift
     {
         private sealed class WorkerCoordinator
         {
@@ -55,7 +55,8 @@ namespace lumen_sante.Gameplay
             private readonly double[] playerCoverage = new double[3];
             private long nextSchedule;
 
-            internal WorkerCoordinator(HospitalPath path, AmbientPopulation population, WaitingRoom waitingRoom,
+            private readonly HospitalShift owner;
+            internal WorkerCoordinator(HospitalShift owner, HospitalPath path, AmbientPopulation population, WaitingRoom waitingRoom,
                 PatientCase[] consultations, Point[] computers, Point[] beds,
                 Func<PatientCase[]> patients, Func<int, Ped, bool, bool> call,
                 Func<PatientCase, InpatientUnit, bool, bool> admit, Func<PatientCase, CareAuthor, long, bool> discharge,
@@ -63,6 +64,7 @@ namespace lumen_sante.Gameplay
                 Func<PatientCase, bool> blocked, Func<int, bool> playerAtComputer,
                 Action refresh, Random random)
             {
+                this.owner = owner;
                 this.path = path;
                 this.population = population;
                 this.waitingRoom = waitingRoom;
@@ -86,8 +88,8 @@ namespace lumen_sante.Gameplay
             internal bool IsComputerReserved(int room) => reservations.IsReserved(StationResource(room));
             internal bool IsPatientReserved(PatientCase patient) => reservations.IsReserved(PatientResource(patient));
 
-            private static int Area(PatientCase patient) => patient.InpatientRoomIndex < 0 ? 0 :
-                InpatientRooms[patient.InpatientRoomIndex].Unit == InpatientUnit.Ward ? 1 : 2;
+            private int Area(PatientCase patient) => patient.InpatientRoomIndex < 0 ? 0 :
+                owner.InpatientRooms[patient.InpatientRoomIndex].Unit == InpatientUnit.Ward ? 1 : 2;
 
             private double Coverage(int area, long now) => playerCoverage[area] *
                 Math.Max(0, 1d - (double)(now - playerActivity[area]) / GameClock.Minutes(60));
@@ -365,7 +367,7 @@ namespace lumen_sante.Gameplay
 
             private void Sit(Assignment task)
             {
-                var room = DiagnosticRooms[task.Room];
+                var room = owner.DiagnosticRooms[task.Room];
                 Ped doctor = task.Doctor.Actor.Actor;
                 HospitalReceptionist.LoadAnimation(HospitalComputer.ComputerAnimation);
                 NativeFunction.Natives.SET_ENTITY_COLLISION(doctor, false, true);

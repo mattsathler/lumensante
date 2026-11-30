@@ -87,6 +87,10 @@ if (!TIMELINE.isMP)
    var lumenPopulateOriginal = TIMELINE.POPULATE_TEXT;
    TIMELINE.POPULATE_TEXT = function(pageName, searchArgs, newPage)
    {
+      var enteringPage = this.lumenRenderedPage != pageName;
+      this.lumenRenderedPage = pageName;
+      if (enteringPage && (pageName == "LUMEN" || pageName == "PACIENTES" || pageName == "AGENDA"))
+         this.CONTENT._y = 0;
       if (pageName == "AGENDA")
       {
          this.lumenRenderAgenda(newPage);
@@ -94,7 +98,7 @@ if (!TIMELINE.isMP)
       }
       if (pageName == "PACIENTES")
       {
-         this.lumenRenderPatients(newPage);
+         this.lumenRenderPatients(newPage && enteringPage);
          return;
       }
       if (pageName == "LUMEN")

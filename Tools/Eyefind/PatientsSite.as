@@ -42,8 +42,26 @@ if (!TIMELINE.isMP)
       }
    };
 
+   TIMELINE.lumenExamVisible = function(patientId, exam, tab)
+   {
+      if (exam == undefined || exam[0] != patientId) return false;
+      var status = Number(exam[2]);
+      return tab == 5 || (status >= 1 && status <= 4);
+   };
+
+   TIMELINE.lumenExamStatus = function(status)
+   {
+      var names = ["Disponível", "Solicitado", "Em realização", "Em processamento", "Realizado"];
+      return names[Number(status)] == undefined ? "Atualizando..." : names[Number(status)];
+   };
+
    TIMELINE.lumenRenderPatients = function(newPage)
    {
+      if (!this.lumenSyncHospitalContext())
+      {
+         this.lumenShowLoading("Sem plantão ativo · Pacientes indisponíveis");
+         return;
+      }
       if (newPage)
       {
          this.lumenCategory = 0;
@@ -67,7 +85,9 @@ if (!TIMELINE.isMP)
       }
       if (newPage && this.lumenPatientId == "") this.browser.setFlags(20, 1);
       var summaryData = this.dataProviderUI[97];
-      if (summaryData == undefined || summaryData[0] != 2601)
+      var hospitalContext = this.dataProviderUI[92];
+      if (summaryData == undefined || summaryData[0] != 2601 ||
+          summaryData[6] != hospitalContext[0] || summaryData[7] != hospitalContext[2])
       {
          if (content.lumenPatients == undefined) this.lumenShowLoading("Los Santos Medical Center · Pacientes");
          return;
@@ -434,8 +454,7 @@ if (!TIMELINE.isMP)
             for (index = 0; index < detail[1]; index++)
             {
                var exam = this.dataProviderUI[1000 + index];
-               if (exam != undefined && exam[0] == selected[1] &&
-                   (this.lumenRecordTab == 5 || exam[2] == 4))
+               if (this.lumenExamVisible(selected[1], exam, this.lumenRecordTab))
                   exams.push({row:exam, index:index});
             }
             if (this.lumenReport >= 0 && this.lumenRecordTab == 0)
@@ -475,7 +494,7 @@ if (!TIMELINE.isMP)
                   }
                   examY += 44;
                }
-               if (exams.length == 0) label("examEmpty", "Nenhum exame realizado.", 195, examY, 850, 30, 16, 0x526E61, false);
+               if (exams.length == 0) label("examEmpty", this.lumenRecordTab == 5 ? "Nenhum exame disponível." : "Nenhum exame solicitado ou realizado.", 195, examY, 850, 30, 16, 0x526E61, false);
                var examsShown = 0;
                for (index = 0; index < exams.length; index++)
                {
@@ -485,12 +504,12 @@ if (!TIMELINE.isMP)
                   examsShown++;
                   var examCard = rectangle(176, examY, 928, 38, 0xFFFFFF);
                   var examName = label("examName" + index, examItem.row[1], 195, examY + 7, 600, 27, 15, 0x103A30, false);
-                  if (this.lumenRecordTab == 0)
+                  if (this.lumenRecordTab == 0 && examItem.row[2] == 4)
                      button("examReport" + index, "Ver laudo", 895, examY + 7, "report", examItem.index);
                   else if (this.lumenRecordTab == 5 && detail[2] == 1 && (examItem.row[2] == 0 || (examItem.row[10] == 1 && examItem.row[2] == 4)))
                      button("examRequest" + index, examItem.row[11] == 1 ? "Selecionado" : "Selecionar", 895, examY + 7, "examSelect", examItem.index);
                   else
-                     label("examStatus" + index, examItem.row[2] == 4 ? "Realizado" : examItem.row[2] == 0 ? "Indisponível" : "Aguardando",
+                     label("examStatus" + index, this.lumenExamStatus(examItem.row[2]),
                         895, examY + 7, 190, 26, 14, 0x526E61, false);
                   var examHeight = Math.max(38, examName._height + 14);
                   examCard._height = examHeight;
@@ -511,7 +530,16 @@ if (!TIMELINE.isMP)
       }
       else
       {
-         this.lumenPatientId = "";
+         // Keep the requested record while the backend publishes its next snapshot.
+         // Only explicit navigation/context changes clear the selected identity.
+         if (this.lumenPatientId != "")
+         {
+            button("backList", "Voltar aos pacientes", 176, 240, "list", 0);
+            label("pendingPatient", "Carregando dados do paciente selecionado...", 195, 300, 880, 50, 20, 0x526E61, false);
+            this.lumenPatientsSignature = undefined;
+            this.lumenSetPageButtons("PACIENTES", buttons);
+            return;
+         }
          var categories = ["Aguardando", "Enfermaria", "Quartos", "Histórico"];
          var categoryIcons = ["person", "bed", "bed", "history"];
          for (index = 0; index < categories.length; index++)
@@ -536,9 +564,7 @@ if (!TIMELINE.isMP)
          bottom = Math.max(bottom, 287 + patients.length * 48 + 40);
       }
       background._height = bottom;
-      content.BOUNDING_BOX._height = bottom - 36;
-      browser.RESIZE_WEBSITE();
-      content._y = Math.max(627 - bottom + 36, Math.min(0, content._y));
+      this.lumenResizePreservingScroll(bottom - 36);
       this.lumenSetPageButtons("PACIENTES", buttons);
       view.lumenButtons = buttons;
       view.lumenCheckFrames = 180;
@@ -557,6 +583,6 @@ if (!TIMELINE.isMP)
          }
          if (this.lumenCheckFrames <= 0) delete this.onEnterFrame;
       };
-      browser.SET_TITLEBAR_TEXT("Los Santos Medical Center · Pacientes");
+      browser.SET_TITLEBAR_TEXT("Lumen Santé · " + this.lumenHospitalName() + " · Pacientes");
    };
 }

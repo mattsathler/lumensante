@@ -5,8 +5,9 @@ using Rage;
 
 namespace lumen_sante.Gameplay
 {
-    internal sealed class HospitalPath
+    internal sealed partial class HospitalPath
     {
+        internal HospitalStaffRoutes Routes { get; set; }
         internal sealed class Point
         {
             internal Point(string name, Vector3 position, float heading, bool isDoor = false,
@@ -29,7 +30,11 @@ namespace lumen_sante.Gameplay
             internal Vector3 Position { get; }
             internal float Heading { get; }
             internal float? PassingDistance { get; }
-            internal (string Dictionary, string Clip, int Duration, bool Loop)[] Animations { get; }
+            internal (string Dictionary, string Clip, int Duration, bool Loop)[] Animations { get; private set; }
+            internal void UseDefaultAnimations(Point template)
+            {
+                if (Animations.Length == 0 && template != null) Animations = template.Animations;
+            }
             internal bool IsAnchor => Animations.Length > 0;
             internal bool IsCurve { get; }
             internal Vector3? SeatedAnchor { get; }
@@ -46,6 +51,21 @@ namespace lumen_sante.Gameplay
 
         private readonly Dictionary<Point, List<Point>> links = new Dictionary<Point, List<Point>>();
         private readonly HashSet<Point> occupiedAnchors = new HashSet<Point>();
+        private HashSet<Point> configuredNodes;
+        private bool installingConfiguredEdges;
+
+        internal void UseLayout(HospitalLayout layout)
+        {
+            if (layout == null || layout.Routes.Count == 0) return;
+            configuredNodes = new HashSet<Point>(layout.Points.Values);
+            installingConfiguredEdges = true;
+            try
+            {
+                foreach (var edge in layout.Edges) ConnectBothWays(edge.From, edge.To);
+            }
+            finally { installingConfiguredEdges = false; }
+            PrepareAutomaticConnections(layout);
+        }
 
         internal bool TryReserveAnchor(Point point) => occupiedAnchors.Add(point);
 
@@ -53,7 +73,8 @@ namespace lumen_sante.Gameplay
 
         internal void ReleaseAnchor(Point point) => occupiedAnchors.Remove(point);
 
-        internal Point FindNearestWaypoint(Vector3 position, params Point[] excluded) => links.Keys
+        internal Point FindNearestWaypoint(Vector3 position, params Point[] excluded) =>
+            (configuredWaypoints != null ? (IEnumerable<Point>)configuredWaypoints : links.Keys)
             .Where(point => !point.IsAnchor && !point.SeatedAnchor.HasValue && !excluded.Contains(point))
             .OrderBy(point => (point.Position - position).LengthSquared())
             .FirstOrDefault();
@@ -62,6 +83,17 @@ namespace lumen_sante.Gameplay
             links.TryGetValue(point, out List<Point> destinations)
                 ? destinations.Find(destination => !destination.IsAnchor)
                 : null;
+
+        // Attach a live position to the calibrated network without inserting a
+        // temporary graph node. Guided route geometry remains authoritative.
+        internal Point[] FindRouteFromPosition(Vector3 position, Point destination, out Point origin)
+        {
+            origin = new Point("Posição atual", position, 0f);
+            Point access = FindNearestWaypoint(position);
+            if (access == null) return null;
+            Point[] route = FindRoute(access, destination);
+            return route == null ? null : new[] { access }.Concat(route).ToArray();
+        }
 
         internal static Point[] RoundCorners(Point origin, IReadOnlyList<Point> route)
         {
@@ -114,19 +146,31 @@ namespace lumen_sante.Gameplay
 
         internal void Connect(Point from, Point to)
         {
+            // Custom topology replaces template links between configured points.
+            // Local approaches created for chairs/exam tables remain attachable.
+            if (!installingConfiguredEdges && configuredNodes != null &&
+                configuredNodes.Contains(from) && configuredNodes.Contains(to)) return;
             if (!links.TryGetValue(from, out List<Point> destinations))
             {
                 destinations = new List<Point>();
                 links.Add(from, destinations);
             }
 
-            destinations.Add(to);
+            if (!destinations.Contains(to)) destinations.Add(to);
         }
 
         internal void ConnectBothWays(Point first, Point second)
         {
             Connect(first, second);
             Connect(second, first);
+        }
+
+        internal void ConnectLayoutAnchors(Point first, Point second)
+        {
+            bool wasInstallingConfiguredEdges = installingConfiguredEdges;
+            installingConfiguredEdges = true;
+            try { ConnectBothWays(first, second); }
+            finally { installingConfiguredEdges = wasInstallingConfiguredEdges; }
         }
 
         internal Point[] FindRoute(Point origin, Point destination)
@@ -168,6 +212,24 @@ namespace lumen_sante.Gameplay
             }
 
             return null;
+        }
+    }
+
+    internal static class HospitalLayoutBindings
+    {
+        internal static HospitalPath.Point Resolve(HospitalLayout layout, string key, HospitalPath.Point legacy)
+        {
+            if (layout == null) return legacy;
+            HospitalPath.Point configured;
+            if (!layout.Points.TryGetValue(key, out configured))
+            {
+                if (layout.Id == "central-los-santos") return legacy;
+                throw new InvalidOperationException("Hospital " + layout.Id + " sem ponto calibrado: " + key);
+            }
+            if (legacy.SeatedAnchor.HasValue && !configured.SeatedAnchor.HasValue)
+                throw new InvalidOperationException("Ponto de assento sem âncora calibrada: " + key);
+            configured.UseDefaultAnimations(legacy);
+            return configured;
         }
     }
 }

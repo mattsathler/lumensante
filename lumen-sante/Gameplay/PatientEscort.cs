@@ -41,11 +41,10 @@ namespace lumen_sante.Gameplay
             nurseOrigin = origin;
             try
             {
-                Point[] receptionRoute = path.FindRoute(origin, HospitalStaffRoutes.Reception);
-                Point[] pickupRoute = path.FindRoute(HospitalStaffRoutes.Reception, pickup);
-                if (receptionRoute == null || pickupRoute == null || path.FindRoute(pickup, destination) == null)
+                Point[] pickupRoute = path.FindRoute(origin, pickup);
+                if (pickupRoute == null || path.FindRoute(pickup, destination) == null)
                     throw new InvalidOperationException("Sem rota para buscar o paciente na recepção.");
-                Walk(origin, receptionRoute.Concat(pickupRoute).ToArray());
+                Walk(origin, new[] { origin }.Concat(pickupRoute).ToArray());
             }
             catch
             {

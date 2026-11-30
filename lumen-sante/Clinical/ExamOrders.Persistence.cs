@@ -9,6 +9,8 @@ namespace lumen_sante.Clinical
         {
             public Guid Id { get; set; }
             public string Name { get; set; }
+            public string Room { get; set; }
+            public bool Inpatient { get; set; }
             public string Disease { get; set; }
             public string Notes { get; set; }
             public int Age { get; set; }
@@ -28,6 +30,7 @@ namespace lumen_sante.Clinical
             public SavedAnswer[] Answers { get; set; }
             public SavedCare[] Care { get; set; }
             public SavedExam[] Exams { get; set; }
+            public SavedExamOrder[] Orders { get; set; }
             public SavedMedication[] Medications { get; set; }
             public SavedVitals Vitals { get; set; }
             public int? Leukocytes { get; set; }
@@ -38,6 +41,7 @@ namespace lumen_sante.Clinical
             public SavedParameter[] Chemistry { get; set; }
 
             internal bool IsValid() => Id != Guid.Empty && !string.IsNullOrWhiteSpace(Name) &&
+                (Room == null || Room.Length <= 100) &&
                 !string.IsNullOrWhiteSpace(Disease) && Visits > 0 && NaturalRecoveryProgress >= 0 && NaturalRecoveryProgress <= 1000 &&
                 (!Pain.HasValue || (Pain.Value >= 0 && Pain.Value <= 10)) &&
                 (!Nausea.HasValue || (Nausea.Value >= 0 && Nausea.Value <= 10)) &&
@@ -56,6 +60,11 @@ namespace lumen_sante.Clinical
                         measurement.Minimum <= measurement.Maximum && (!measurement.Value.HasValue ||
                             (!double.IsNaN(measurement.Value.Value) && !double.IsInfinity(measurement.Value.Value)))))) &&
                 Exams.Where(item => item.Sequence > 0).Select(item => item.Sequence).Distinct().Count() == Exams.Count(item => item.Sequence > 0) &&
+                (Orders == null || (Orders.All(item => item != null && !string.IsNullOrWhiteSpace(item.Id) &&
+                    Enum.IsDefined(typeof(ExamStatus), item.Status) && item.Stage >= 0 && item.Sequence >= 0 &&
+                    item.CompletedAtMilliseconds >= 0 &&
+                    ((ExamStatus)item.Status == ExamStatus.Available || item.RequestedBy != null)) &&
+                Orders.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() == Orders.Length)) &&
                 (Chemistry == null || Chemistry.All(item => item != null && !string.IsNullOrWhiteSpace(item.Id) &&
                     !double.IsNaN(item.Value) && !double.IsInfinity(item.Value)) && Chemistry.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() == Chemistry.Length) &&
                 Medications != null && Medications.All(item => item != null && item.Expires <= DateTime.MaxValue.Ticks &&
@@ -87,6 +96,20 @@ namespace lumen_sante.Clinical
             public long Sequence { get; set; }
             public string Requester { get; set; }
             public string Performer { get; set; }
+            public string Findings { get; set; }
+            public SavedMeasurement[] Measurements { get; set; }
+        }
+
+        public sealed class SavedExamOrder
+        {
+            public string Id { get; set; }
+            public int Status { get; set; }
+            public int Stage { get; set; }
+            public long CompletedAtMilliseconds { get; set; }
+            public long Sequence { get; set; }
+            public bool RequestedByPlayer { get; set; }
+            public string RequestedBy { get; set; }
+            public string PerformedBy { get; set; }
             public string Findings { get; set; }
             public SavedMeasurement[] Measurements { get; set; }
         }
@@ -126,7 +149,7 @@ namespace lumen_sante.Clinical
 
         internal Snapshot Capture(long now, DateTime date) => new Snapshot
         {
-            Id = AdmissionId, Name = PatientName, Disease = DiseaseId, Notes = Notes, Leukocytes = ClinicalState.Leukocytes,
+            Id = AdmissionId, Name = PatientName, Room = Room, Inpatient = IsInpatient, Disease = DiseaseId, Notes = Notes, Leukocytes = ClinicalState.Leukocytes,
             NaturalRecoveryProgress = ClinicalState.NaturalRecoveryProgress,
             Pain = ClinicalState.PainIntensity, Nausea = ClinicalState.NauseaIntensity, NasalCongestion = ClinicalState.NasalCongestionIntensity,
             Chemistry = ClinicalState.Chemistry.Select(item => new SavedParameter { Id = item.Key, Value = item.Value }).ToArray(),
@@ -157,6 +180,13 @@ namespace lumen_sante.Clinical
                 Requester = item.RequestedBy, Performer = item.PerformedBy, Findings = ExamFindings.Describe(this, item),
                 Measurements = item.Measurements
             }).ToArray(),
+            Orders = Items.Select(item => new SavedExamOrder
+            {
+                Id = item.Id, Status = (int)item.Status, Stage = item.StageAtRequest,
+                CompletedAtMilliseconds = item.CompletedAtMilliseconds, Sequence = item.Sequence,
+                RequestedByPlayer = item.RequestedByPlayer, RequestedBy = item.RequestedBy,
+                PerformedBy = item.PerformedBy, Findings = item.SavedFindings, Measurements = item.Measurements
+            }).ToArray(),
             Medications = medications.Where(item => item.Value > now).Select(item => new SavedMedication
             {
                 Class = item.Key, Expires = date.AddMilliseconds(item.Value - now).Ticks
@@ -167,11 +197,11 @@ namespace lumen_sante.Clinical
         {
             var profile = new PatientProfile(data.Age, data.Phone, data.BloodType,
                 data.PriorExams.Select((name, index) => new PreviousExam(name, data.PriorExamMonths[index])).ToArray());
-            var orders = new ExamOrders(data.Name, "Fora do hospital", data.Disease, profile)
+            var orders = new ExamOrders(data.Name, data.Room ?? "Fora do hospital", data.Disease, profile)
             {
                 AdmissionId = data.Id, Notes = data.Notes ?? string.Empty, VisitCount = data.Visits,
                 IsDischarged = data.Discharged, IsRecovered = data.Recovered, IsCareProtected = data.Protected,
-                HasStartedConversation = data.Conversation, CareRevision = data.Revision, TreatmentDiseaseId = data.Treatment,
+                IsInpatient = data.Inpatient, HasStartedConversation = data.Conversation, CareRevision = data.Revision, TreatmentDiseaseId = data.Treatment,
                 DiagnosisDiseaseId = data.Diagnosis
             };
             if (data.Vitals != null)
@@ -191,6 +221,8 @@ namespace lumen_sante.Clinical
                 orders.careHistory.Add(new CareDecision(item.Revision, item.At, author, item.Action, item.Detail));
             }
             foreach (var item in data.Exams) orders.Items.FirstOrDefault(exam => exam.Id == item.Id)?.Restore(item);
+            if (data.Orders != null)
+                foreach (var item in data.Orders) orders.Items.FirstOrDefault(exam => exam.Id == item.Id)?.Restore(item);
             orders.lastExamSequence = Math.Max(0, data.Exams.Where(item => item.Sequence > 0).Select(item => item.Sequence).DefaultIfEmpty().Max());
             foreach (var item in data.Medications.Where(item => item.Expires > date.Ticks))
                 orders.medications[item.Class] = now + (item.Expires - date.Ticks) / TimeSpan.TicksPerMillisecond;

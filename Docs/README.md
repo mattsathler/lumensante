@@ -6,6 +6,7 @@ Esta pasta reúne referências e planos do projeto. Marcos implementados ficam e
 
 | Documento | Conteúdo |
 |---|---|
+| [Multiple Hospital](milestones/achieved/multiple-hospital.md) | Encerrada com escopo reduzido ao Central; expansão adiada até navmesh |
 | [Natural NPCs](milestones/achieved/natural-npcs.md) | Equipe persistente, uniformes e comportamento; milestone encerrada |
 | [Visão e escopo](visao.md) | Experiência, papel do jogador e primeira versão |
 | [Plantão e casos](jogabilidade.md) | Fluxo, estados e casos originais |

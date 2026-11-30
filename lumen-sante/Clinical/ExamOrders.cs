@@ -380,6 +380,21 @@ namespace lumen_sante.Clinical
             Measurements = data.Measurements;
         }
 
+        internal void Restore(ExamOrders.SavedExamOrder data)
+        {
+            Status = (ExamStatus)data.Status;
+            StageAtRequest = data.Stage;
+            CompletedAtMilliseconds = data.CompletedAtMilliseconds;
+            Sequence = data.Sequence;
+            RequestedByPlayer = data.RequestedByPlayer;
+            RequestedBy = data.RequestedBy;
+            PerformedBy = data.PerformedBy;
+            SavedFindings = data.Findings;
+            Measurements = data.Measurements;
+            // Animations cannot resume from a checkpoint; an unfinished logical request restarts safely.
+            if (Status == ExamStatus.InProgress || Status == ExamStatus.Processing) Status = ExamStatus.Pending;
+        }
+
         internal bool TryRequest(int stage)
         {
             if (Status != ExamStatus.Available && !(CanRepeat && Status == ExamStatus.Completed))

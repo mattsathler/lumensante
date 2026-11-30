@@ -2,11 +2,14 @@ if (!TIMELINE.isMP)
 {
    TIMELINE.lumenRenderHome = function(newPage)
    {
+      var hospitalActive = this.lumenSyncHospitalContext();
       var content = this.CONTENT;
       var data = this.dataProviderUI[97];
-      if (data == undefined || data[0] != 2601)
+      var hospitalContext = this.dataProviderUI[92];
+      if (data == undefined || data[0] != 2601 || hospitalContext == undefined ||
+          data[6] != hospitalContext[0] || data[7] != hospitalContext[2])
       {
-         if (content.lumenHospital == undefined) this.lumenShowLoading("Los Santos Medical Center");
+         if (content.lumenHospital == undefined) this.lumenShowLoading("Lumen Santé");
          return;
       }
       content.lumenLoading.removeMovieClip();
@@ -78,7 +81,7 @@ if (!TIMELINE.isMP)
             c.moveTo(x+1,y+25); c.lineTo(x+1,y+22); c.lineTo(x+7,y+19); c.moveTo(x+17,y+19); c.lineTo(x+23,y+22); c.lineTo(x+23,y+25);
          }
       }
-      var ready = data != undefined && data[0] == 2601 && data[1] == 1;
+      var ready = hospitalActive && data != undefined && data[0] == 2601 && data[1] == 1;
       box(-96 / 0.85,0,1280 / 0.85,780,0xEDF0ED);
       text("top","CENTRAL DO HOSPITAL",176,20,530,26,14,0x103A30,true);
       text("live",ready ? "Plantão em andamento" : "Plantão encerrado",878,20,225,26,13,0x17624D,true);
@@ -86,7 +89,7 @@ if (!TIMELINE.isMP)
       box(176,57,6,180,0xD1AD55);
       text("heroLabel","CENTRAL DE ATENDIMENTO",198,79,440,25,13,0xE8C25F,true);
       text("heroTitle","Cuidar começa aqui.",198,111,480,48,30,0xFFFFFF,true);
-      text("heroBody","Pacientes, prontuários e agenda do Los Santos Medical Center.",198,169,425,48,16,0xE1EEE8,false);
+      text("heroBody",ready ? "Pacientes, prontuários e agenda: " + this.lumenHospitalName() + "." : "Inicie um plantão para acessar os dados da unidade.",198,169,425,48,16,0xE1EEE8,false);
       box(176,253,454,68,0xDCEAE2); box(644,253,460,68,0xFFFFFF);
       icon(196,275,"person",0x17624D); icon(664,275,"calendar",0x17624D);
       text("patientCount","Pacientes   " + (ready ? data[2] : "—"),235,271,360,35,21,0x103A30,true);
@@ -123,9 +126,7 @@ if (!TIMELINE.isMP)
       var banner = content.bannerImage;
       if (banner == undefined) banner = this.lumenDrawBanner(content, 96 + 674 * 0.85, 64 + 57, 430 * 0.85, 180);
       banner.swapDepths(content.getNextHighestDepth());
-      content.BOUNDING_BOX._height = 844;
-      browser.RESIZE_WEBSITE();
-      content._y = Math.max(-217, Math.min(0, content._y));
+      this.lumenResizePreservingScroll(844);
       this.lumenSetPageButtons("LUMEN", buttons);
       view.lumenButtons = buttons;
       view.lumenCheckFrames = 180;
@@ -144,6 +145,6 @@ if (!TIMELINE.isMP)
          }
          if (this.lumenCheckFrames <= 0) delete this.onEnterFrame;
       };
-      browser.SET_TITLEBAR_TEXT("Los Santos Medical Center");
+      browser.SET_TITLEBAR_TEXT("Lumen Santé · " + this.lumenHospitalName());
    };
 }

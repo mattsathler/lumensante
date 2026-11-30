@@ -78,6 +78,8 @@ namespace lumen_sante.Gameplay
             int patientsSpawned = 0;
             foreach (Point start in patientStarts)
             {
+                if (path.IsAnchorReserved(start) || patrols.Any(patrol => patrol.Actor.IsAlive &&
+                    (patrol.Actor.Actor.Position - start.Position).LengthSquared() < 2.25f)) continue;
                 if (patientsSpawned == initialPatients)
                 {
                     break;
@@ -157,8 +159,8 @@ namespace lumen_sante.Gameplay
 
             int patients = patrols.Count(patrol => patrol.Role == AmbientRole.Patient);
             int workers = patrols.Count - patients;
-            bool patientSlot = patients < settings.MaxAmbientNpcPatients;
-            bool workerSlot = !patientsOnly && workers < settings.MaxWorkers;
+            bool patientSlot = patientAnchors.Length > 0 && patients < settings.MaxAmbientNpcPatients;
+            bool workerSlot = staffAnchors.Length > 0 && !patientsOnly && workers < settings.MaxWorkers;
             if (!patientSlot && !workerSlot)
             {
                 return;
@@ -166,7 +168,7 @@ namespace lumen_sante.Gameplay
 
             AmbientRole role = patientSlot && (!workerSlot || random.Next(2) == 0)
                 ? AmbientRole.Patient : PickWorkerRole();
-            Spawn(role, HospitalStaffRoutes.PatientSpawn, entering: true);
+            Spawn(role, path.Routes.PatientSpawn, entering: true);
             ScheduleArrival();
         }
 
@@ -249,7 +251,9 @@ namespace lumen_sante.Gameplay
                 patrol.SetRetiring(false);
 
             int workers = patrols.Count(patrol => patrol.Role != AmbientRole.Patient);
-            foreach (StaffRoster.Member member in roster.Value.Staff.Where(member => desired.Contains("npc-staff:" + member.Id)))
+            foreach (StaffRoster.Member member in roster.Value.Staff
+                .Where(member => member.Role != "surgeon" && desired.Contains("npc-staff:" + member.Id))
+                .OrderBy(member => member.Role == "nurse" ? 0 : 1))
             {
                 string id = "npc-staff:" + member.Id;
                 if (patrols.Any(patrol => patrol.StaffId == id) || workers >= settings.MaxWorkers) continue;
@@ -265,7 +269,7 @@ namespace lumen_sante.Gameplay
                 }
                 AmbientRole role = member.Role == "nurse" ? AmbientRole.Nurse :
                     member.Role == "surgeon" ? AmbientRole.Surgeon : AmbientRole.Doctor;
-                if (Spawn(role, start, id, member))
+                if (Spawn(role, start, id, member, entering: !start.IsAnchor))
                 {
                     workers++;
                     nextRosterSpawn.Remove(id);

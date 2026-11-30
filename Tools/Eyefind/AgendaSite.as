@@ -8,6 +8,11 @@ if (!TIMELINE.isMP)
 
    TIMELINE.lumenRenderAgenda = function(newPage)
    {
+      if (!this.lumenSyncHospitalContext())
+      {
+         this.lumenShowLoading("Sem plantão ativo · Agenda indisponível");
+         return;
+      }
       if (newPage)
       {
          this.lumenAgendaView = 0;
@@ -17,7 +22,9 @@ if (!TIMELINE.isMP)
       }
       var content = this.CONTENT;
       var data = this.dataProviderUI[95];
-      if (data == undefined || data.length < 7 || String(data[1]).length != 32)
+      var hospitalContext = this.dataProviderUI[92];
+      if (data == undefined || data.length < 9 || String(data[1]).length != 32 ||
+          data[7] != hospitalContext[0] || data[8] != hospitalContext[2])
       {
          if (content.lumenAgenda == undefined) this.lumenShowLoading("Los Santos Medical Center · Agenda");
          return;
@@ -235,9 +242,7 @@ if (!TIMELINE.isMP)
          bottom = Math.max(bottom, feedbackY + 50);
       }
       background._height = bottom;
-      content.BOUNDING_BOX._height = bottom - 36;
-      browser.RESIZE_WEBSITE();
-      content._y = Math.max(627 - bottom + 36, Math.min(0, content._y));
+      this.lumenResizePreservingScroll(bottom - 36);
       this.lumenSetPageButtons("AGENDA", buttons);
       view.lumenButtons = buttons;
       view.lumenCheckFrames = 180;
@@ -256,6 +261,6 @@ if (!TIMELINE.isMP)
          }
          if (this.lumenCheckFrames <= 0) delete this.onEnterFrame;
       };
-      browser.SET_TITLEBAR_TEXT("Los Santos Medical Center · Agenda");
+      browser.SET_TITLEBAR_TEXT("Lumen Santé · " + this.lumenHospitalName() + " · Agenda");
    };
 }
