@@ -17,6 +17,16 @@ if (!$description -or !$description.HasAttribute('footerLink') -or
     !$manifest.SelectSingleNode('/package/colors/iconBackground')) {
     throw 'Metadados OpenIV incompletos no assembly.xml.'
 }
+$expectedMaps = @(
+    @{ Source = 'maps/hospital/dlc.rpf'; Target = 'update\x64\dlcpacks\hospital\dlc.rpf'; DlcPath = 'dlcpacks:/hospital/' }
+)
+foreach ($map in $expectedMaps) {
+    $add = @($manifest.SelectNodes('/package/content/add[@source]') | Where-Object { $_.GetAttribute('source') -eq $map.Source })
+    if ($add.Count -ne 1 -or $add[0].InnerText -ne $map.Target) { throw "Destino de DLC inválido ou ausente: $($map.Source)" }
+    $listed = @($manifest.SelectNodes('/package/content/archive/xml') | Where-Object { $_.GetAttribute('path') -eq 'common\data\dlclist.xml' } |
+        ForEach-Object { $_.SelectNodes('add/Item') } | ForEach-Object { $_.InnerText })
+    if ($listed -notcontains $map.DlcPath) { throw "dlclist.xml não registra $($map.DlcPath)" }
+}
 if ($description.FirstChild.NodeType -ne [System.Xml.XmlNodeType]::CDATA) {
     $text = $description.InnerText
     foreach ($child in @($description.ChildNodes)) { [void]$description.RemoveChild($child) }

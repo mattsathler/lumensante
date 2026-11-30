@@ -22,7 +22,14 @@ namespace lumen_sante.Gameplay
         private bool gaitPending;
         private long segmentStartedAt;
         private long segmentDuration;
-        internal static bool BackgroundSimulation { get; set; }
+        private bool BackgroundSimulation
+        {
+            get
+            {
+                var player = Game.LocalPlayer.Character;
+                return origin != null && (player == null || !player.Exists() || (player.Position - origin.Position).LengthSquared() > 160f * 160f);
+            }
+        }
 
         internal bool IsWalking => route != null;
         internal Point LastGraphPoint { get; private set; }
@@ -120,6 +127,9 @@ namespace lumen_sante.Gameplay
             float reachDistance = ReachDistanceFor(target);
             reachDistanceSquared = reachDistance * reachDistance;
             virtualWalking = BackgroundSimulation;
+            // Distant interiors may have no physical floor loaded. Virtual travel
+            // advances its clock/waypoints without letting gravity move the ped.
+            ped.IsPositionFrozen = virtualWalking;
             Vector3 from = nextPoint == 0 ? origin.Position : route[nextPoint - 1].Position;
             int timeout = virtualWalking
                 ? Math.Max(250, (int)Math.Ceiling(Math.Sqrt((target.Position - from).LengthSquared()) * 1000 / speed))

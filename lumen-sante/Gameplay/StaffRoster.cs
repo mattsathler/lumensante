@@ -108,10 +108,36 @@ namespace lumen_sante.Gameplay
             return DoctorProfiles.Create("Uniforme", female).Outfits.First(item => item.Duty);
         }
 
-        internal StaffRoster(string root, Action<string> log)
+        internal StaffRoster(string root, Action<string> log) : this(root, log, null) { }
+
+        internal StaffRoster(string root, Action<string> log, string legacyFile)
         {
             this.log = log;
             path = Path.Combine(root, "staff.json");
+            try
+            {
+                if (!File.Exists(path) && !string.IsNullOrWhiteSpace(legacyFile) && File.Exists(legacyFile))
+                {
+                    Directory.CreateDirectory(root);
+                    string temporary = path + ".migration." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.Copy(legacyFile, temporary, false);
+                        var info = new FileInfo(temporary);
+                        Data migrated = info.Length > 0 && info.Length <= MaximumBytes
+                            ? json.Deserialize<Data>(File.ReadAllText(temporary, Encoding.UTF8)) : null;
+                        if (!Valid(migrated)) throw new InvalidDataException("Cadastro legado inválido; nenhum arquivo foi publicado.");
+                        File.Move(temporary, path);
+                    }
+                    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                    log("Equipe antiga foi migrada para o Central; arquivo original preservado: " + legacyFile);
+                }
+            }
+            catch (Exception error) when (StorageError(error))
+            {
+                Disable("Migração da equipe para o hospital falhou; dados antigos foram preservados: " + error.Message);
+                return;
+            }
             if (!File.Exists(path)) return;
             try
             {

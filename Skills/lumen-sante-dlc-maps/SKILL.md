@@ -9,7 +9,7 @@ Use para preparar ou corrigir DLCs de mapa e empacotá-los como OIV. Trabalhe em
 
 ## Referência confirmada no jogo
 
-`Packages/Maps/Hospital-Legacy/dlc.rpf` preserva o mapa validado pelo usuário em 28/11/2026. O hash está em `Packages/Maps/Hospital-Legacy/dlc.sha256`. O único instalador distribuído é `Lumen Santé - Resources.oiv`, gerado por `Build-ResourcesPackage.ps1`, que inclui também as fontes de `Packages/Resources`. A instalação usa `dlcpacks:/hospital/`.
+`Packages/Maps/Hospital-Legacy/dlc.rpf` preserva o mapa validado pelo usuário em 28/11/2026. O hash está em `Packages/Maps/Hospital-Legacy/dlc.sha256`. O instalador geral é `Lumen Santé - Resources.oiv`, gerado por `Build-ResourcesPackage.ps1`, que inclui também as fontes de `Packages/Resources`. A instalação usa `dlcpacks:/hospital/`. O NP Hospital fica em OIV opcional separado porque compartilha o prédio; não instrua instalar os dois mapas simultaneamente.
 
 O DLC era encontrado pelo jogo, mas o log não mostrava a abertura dos arquivos internos. Após a limpeza das referências e dos áudios, o interior ainda não aparecia. A alteração final que funcionou foi configurar **os dois itens RPF_FILE do content.xml** com:
 
@@ -26,6 +26,8 @@ Preserve no RPF de metadados:
 ```
 
 Este resultado foi validado para esse mapa e essa estrutura de level pack. É uma referência para mapas semelhantes, não uma garantia universal. Não copie o nome `hospital` para outro DLC.
+
+`Packages/Maps/NP-Hospital-Legacy/dlc.rpf` é a conversão estrutural do resource FiveM `np_4.0_hospital`. O pack usa o nome exclusivo `np_hospital` e tem um OIV independente, pois ocupa o mesmo prédio que o mapa do pacote geral. Instrua instalar apenas um desses dois mapas por vez; o instalador alternativo não desinstala o outro. Para recriá-lo, use `Build-NpHospitalDlc.ps1 -StreamDirectory <pasta-stream>` e depois `Build-NpHospitalPackage.ps1`. A conversão divide `.ydr`, `.ytd` e `.ybn` no RPF de modelos e `.ymap`, `.ytyp` e `_manifest.ymf` no RPF de metadata; não inclua o `fxmanifest.lua` no DLC Legacy. O script reabre os arquivos com CodeWalker e compara hashes descomprimidos dos recursos RSC7 e bytes do manifesto. A validação estrutural desse mapa não substitui o teste no GTA.
 
 ## Auditoria e correção
 

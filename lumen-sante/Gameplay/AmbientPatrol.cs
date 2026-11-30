@@ -38,7 +38,7 @@ namespace lumen_sante.Gameplay
         private Travel travel;
         private (string Dictionary, string Clip) lastAnimation;
 
-        private enum Travel { Inside, EnteringToDoor, EnteringToReception, LeavingToDoor, LeavingToOutside }
+        private enum Travel { Inside, EnteringToReception, LeavingToOutside }
 
         internal AmbientPatrol(AmbientRole role, string model, HospitalPath path, Point start, Point[] anchors, Random random, string name = null, string staffId = null, StaffRoster.Member staffProfile = null)
         {
@@ -76,11 +76,11 @@ namespace lumen_sante.Gameplay
             }
         }
         internal bool CountsInside => Actor.IsAlive && travel == Travel.Inside;
-        internal bool IsEntering => travel == Travel.EnteringToDoor || travel == Travel.EnteringToReception;
-        internal bool IsLeaving => travel == Travel.LeavingToDoor || travel == Travel.LeavingToOutside;
+        internal bool IsEntering => travel == Travel.EnteringToReception;
+        internal bool IsLeaving => travel == Travel.LeavingToOutside;
         internal bool CanLeave => CountsInside && !walker.IsWalking &&
             !assignedToExam && socialPartner == null && GameClock.NowMilliseconds >= Math.Max(nextAction, departureEligibleAt);
-        internal bool CanTakeExam => Role == AmbientRole.Nurse && CountsInside && !retiring && !assignedToExam && !walker.IsWalking;
+        internal bool CanTakeExam => Role == AmbientRole.Nurse && CountsInside && !retiring && !assignedToExam;
         internal bool CanTakeDoctorWork => IsDoctor && CountsInside && !retiring && !assignedToExam && !walker.IsWalking;
 
         internal void TryStartWalkingGlance(AmbientPatrol other)
@@ -161,10 +161,17 @@ namespace lumen_sante.Gameplay
 
         internal Point AssignToExam()
         {
+            // Clinical work can interrupt an ambient walk. Release the old walker
+            // and resume from the calibrated node nearest the actual live position.
+            Point origin = walker.IsWalking
+                ? path.FindNearestWaypoint(Actor.Actor.Position) ?? walker.LastGraphPoint ?? currentStop
+                : currentStop;
+            walker.Clear();
             CancelSocial();
             CancelOptionalAction();
             CancelLook();
             LeaveStop(Actor.Actor);
+            currentStop = origin;
             assignedToExam = true;
             return currentStop;
         }
@@ -206,7 +213,7 @@ namespace lumen_sante.Gameplay
 
                 if (entering)
                 {
-                    FollowPortal(HospitalStaffRoutes.HospitalDoor, Travel.EnteringToDoor);
+                    FollowPortal(path.Routes.Reception, Travel.EnteringToReception);
                     return;
                 }
 
@@ -237,7 +244,7 @@ namespace lumen_sante.Gameplay
             }
 
             CancelOptionalAction();
-            FollowPortal(HospitalStaffRoutes.HospitalDoor, Travel.LeavingToDoor);
+            FollowPortal(path.Routes.PatientSpawn, Travel.LeavingToOutside);
             return true;
         }
 
@@ -283,19 +290,8 @@ namespace lumen_sante.Gameplay
             {
                 if (now >= nextAction)
                 {
-                    if (travel == Travel.EnteringToDoor)
-                    {
-                        FollowPortal(HospitalStaffRoutes.Reception, Travel.EnteringToReception);
-                    }
-                    else if (travel == Travel.LeavingToDoor)
-                    {
-                        FollowPortal(HospitalStaffRoutes.PatientSpawn, Travel.LeavingToOutside);
-                    }
-                    else
-                    {
-                        if (TryStartPhoneAction(ped)) return;
-                        FindNextDestination(ped);
-                    }
+                    if (TryStartPhoneAction(ped)) return;
+                    FindNextDestination(ped);
                 }
                 return;
             }
@@ -306,12 +302,6 @@ namespace lumen_sante.Gameplay
             }
 
             currentStop = destination;
-            if (travel == Travel.EnteringToDoor || travel == Travel.LeavingToDoor)
-            {
-                ped.Tasks.StandStill(1000);
-                nextAction = now + GameClock.FromRealMilliseconds(1000);
-                return;
-            }
             if (travel == Travel.LeavingToOutside)
             {
                 Clear();
@@ -481,7 +471,7 @@ namespace lumen_sante.Gameplay
         private void FollowPortal(Point target, Travel nextTravel)
         {
             Point[] waypoints = path.FindRoute(currentStop, target);
-            if (waypoints == null || waypoints.Length == 0)
+            if (waypoints == null)
             {
                 throw new InvalidOperationException("Sem rota de " + currentStop.Name + " até " + target.Name + ".");
             }
@@ -489,6 +479,7 @@ namespace lumen_sante.Gameplay
             Ped ped = Actor.Actor;
             LeaveStop(ped);
             travel = nextTravel;
+            if (waypoints.Length == 0) waypoints = new[] { target };
             FollowRoute(ped, waypoints);
         }
 

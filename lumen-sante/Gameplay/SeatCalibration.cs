@@ -12,17 +12,18 @@ namespace lumen_sante.Gameplay
 {
     internal sealed class SeatCalibration
     {
-        private static readonly (string Name, string Dictionary, string Clip)[] Animations = new (string Name, string Dictionary, string Clip)[]
+        internal static readonly (string Name, string Dictionary, string Clip)[] PreviewAnimations = new (string Name, string Dictionary, string Clip)[]
         {
             ("Espera", HospitalShift.PatientChairAnimation, HospitalShift.PatientChairClip),
             ("Computador", HospitalComputer.ComputerAnimation, HospitalComputer.ComputerClip),
             WaitingRoom.ElbowOnKnee,
-            WaitingRoom.FootForward
+            WaitingRoom.FootForward,
+            ("Mesa de análise", "missfbi5ig_20b", "do_experiment_idle_scientist")
         }.Concat(BedAnimations.Poses).ToArray();
 
         private readonly IEnumerable<HospitalReceptionist> seatedActors;
         private readonly HospitalReceptionist preview =
-            new HospitalReceptionist(Animations[0].Dictionary, Animations[0].Clip);
+            new HospitalReceptionist(PreviewAnimations[0].Dictionary, PreviewAnimations[0].Clip);
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private Ped operatorPed;
         private Vector3 position;
@@ -156,8 +157,8 @@ namespace lumen_sante.Gameplay
 
         private void ChangeAnimation(int direction)
         {
-            int nextIndex = (animationIndex + direction + Animations.Length) % Animations.Length;
-            var animation = Animations[nextIndex];
+            int nextIndex = (animationIndex + direction + PreviewAnimations.Length) % PreviewAnimations.Length;
+            var animation = PreviewAnimations[nextIndex];
             try
             {
                 preview.ChangeAnimation(animation.Dictionary, animation.Clip, position, heading);
@@ -172,7 +173,7 @@ namespace lumen_sante.Gameplay
         }
 
         private void ShowPreview() =>
-            Game.DisplaySubtitle(Animations[animationIndex].Name + "  |  " + FormatPosition(), 5000);
+            Game.DisplaySubtitle(PreviewAnimations[animationIndex].Name + "  |  " + FormatPosition(), 5000);
 
         private void SetSeatedActorsVisible(bool visible)
         {

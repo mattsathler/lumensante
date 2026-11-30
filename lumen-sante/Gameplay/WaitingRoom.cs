@@ -13,16 +13,16 @@ namespace lumen_sante.Gameplay
         private readonly Random random = new Random();
         private readonly HospitalPath path;
         private readonly NpcRoute walker = new NpcRoute();
-        private readonly Point[] seatApproaches;
+        private readonly Point[] placeApproaches;
         private long nextArrival;
-        private long resumeArrival;
+
         private int populationTarget;
         private Ped arrivingPatient;
-        private ArrivalPhase phase;
-        private int arrivalSeatIndex;
+
+        private int arrivalPlaceIndex;
         private bool priorityArrival;
 
-        private enum ArrivalPhase { ToDoor, AtDoor, ToIdle, AtIdle, ToSeat }
+
 
         internal static readonly (string Name, string Dictionary, string Clip) ElbowOnKnee =
             ("Cotovelo no joelho", "amb@prop_human_seat_chair@male@left_elbow_on_knee@base", "base");
@@ -35,8 +35,10 @@ namespace lumen_sante.Gameplay
             ElbowOnKnee,
             FootForward
         };
+        internal static readonly (string Name, string Dictionary, string Clip) ReceptionStandingIdle =
+            ("Idle em pé", "amb@world_human_stand_impatient@male@no_sign@base", "base");
 
-        private static readonly (Vector3 Position, float Heading)[] Seats =
+        private static readonly (Vector3 Position, float Heading)[] LegacySeats =
         {
             (new Vector3(352.004f, -1395.091f, 31.955f), 233.3f),
             (new Vector3(351.604f, -1395.442f, 31.955f), 233.3f),
@@ -55,6 +57,29 @@ namespace lumen_sante.Gameplay
         };
 
 
+        private (Vector3 Position, float Heading)[] configuredSeats;
+        private bool configuredHospital;
+        private (Vector3 Position, float Heading)[] Seats => configuredSeats ?? LegacySeats;
+        private (Vector3 Position, float Heading)[] configuredStandingPlaces;
+        private (Vector3 Position, float Heading)[] StandingPlaces => configuredStandingPlaces ?? Array.Empty<(Vector3, float)>();
+        private int PlaceCount => Seats.Length + StandingPlaces.Length;
+        internal static IReadOnlyDictionary<string, Point> DefaultPoints => LegacySeats
+            .Select((seat, index) => new { Key = "waiting.seat." + index, Value = new Point("Espera " + index, seat.Position, seat.Heading) })
+            .ToDictionary(item => item.Key, item => item.Value);
+        internal void Configure(HospitalLayout layout)
+        {
+            configuredHospital = layout?.Layout == "configured-v1";
+            configuredSeats = null;
+            configuredStandingPlaces = null;
+            if (layout == null) return;
+            var seats = layout.Points.Where(item => item.Key.StartsWith("waiting.seat.", StringComparison.Ordinal))
+                .OrderBy(item => int.Parse(item.Key.Substring("waiting.seat.".Length), System.Globalization.CultureInfo.InvariantCulture))
+                .Select(item => (item.Value.Position, item.Value.Heading)).ToArray();
+            if (seats.Length > 0 || layout.Id != "central-los-santos") configuredSeats = seats;
+            configuredStandingPlaces = layout.Points.Where(item => item.Key.StartsWith("waiting.standing.", StringComparison.Ordinal))
+                .OrderBy(item => int.Parse(item.Key.Substring("waiting.standing.".Length), System.Globalization.CultureInfo.InvariantCulture))
+                .Select(item => (item.Value.Position, item.Value.Heading)).ToArray();
+        }
         private readonly Dictionary<int, HospitalReceptionist> occupants = new Dictionary<int, HospitalReceptionist>();
         private readonly List<int> queue = new List<int>();
         internal IEnumerable<HospitalReceptionist> Occupants => occupants.Values;
@@ -63,55 +88,66 @@ namespace lumen_sante.Gameplay
                 ? new[] { arrivingPatient } : Array.Empty<Ped>());
         internal int WaitingPatientCount => queue.Count(index => occupants[index].IsAlive);
         internal event Action<Ped> PatientReady;
-        internal bool CanReceiveReturningPatient => arrivingPatient == null;
+        internal bool CanReceiveReturningPatient => PlaceCount > 0 && arrivingPatient == null &&
+            Enumerable.Range(0, PlaceCount).Any(index => !occupants.TryGetValue(index, out HospitalReceptionist actor) || !actor.IsAlive);
+        internal Point ArrivalSpawnPoint => StandingPlaces.Length > 0
+            ? placeApproaches[Seats.Length] : path.Routes.PatientArrivalIdle;
 
         internal void ReceiveReturningPatient(Ped patient)
         {
-            if (!CanReceiveReturningPatient) throw new InvalidOperationException("Recepção sem vaga para retorno.");
-            arrivingPatient = patient;
-            priorityArrival = false;
-            arrivingPatient.IsPersistent = true;
-            arrivingPatient.BlockPermanentEvents = true;
-            StartWalk(ArrivalPhase.ToDoor, HospitalStaffRoutes.PatientSpawn, HospitalStaffRoutes.HospitalDoor);
+            if (!TryStartArrival(patient, false)) throw new InvalidOperationException("Sem vaga livre ou rota para a recepção.");
         }
 
-        internal bool ReceiveFromConsultation(Ped patient, Point origin)
+        internal bool ReceiveFromConsultation(Ped patient, Point origin) => TryStartArrival(patient, true);
+
+        internal bool ReceiveAtReception(Ped patient) => TryStartArrival(patient, true);
+
+        private bool TryStartArrival(Ped patient, bool priority)
         {
-            if (!CanReceiveReturningPatient) return false;
-            Point[] route = path.FindRoute(origin, HospitalStaffRoutes.PatientArrivalIdle);
-            if (route == null || route.Length == 0) return false;
+            if (!CanReceiveReturningPatient || patient == null || !patient.Exists()) return false;
+            int place = PickFreePlace(random);
+            if (place < 0) return false;
+            Point[] route = path.FindRouteFromPosition(patient.Position, placeApproaches[place], out Point origin);
+            if (route == null) return false;
             arrivingPatient = patient;
-            priorityArrival = true;
+            arrivalPlaceIndex = place;
+            priorityArrival = priority;
+            patient.IsPersistent = true;
+            patient.BlockPermanentEvents = true;
             patient.IsPositionFrozen = false;
             Rage.Native.NativeFunction.Natives.SET_ENTITY_COLLISION(patient, true, true);
-            NpcWalking.TeleportToWaypoint(patient, origin.Position);
-            phase = ArrivalPhase.ToIdle;
             walker.Start(patient, origin, route);
             return true;
         }
 
-        internal bool ReceiveAtReception(Ped patient)
+        internal WaitingRoom(HospitalStaffRoutes routes, HospitalLayout layout)
         {
-            if (!CanReceiveReturningPatient) return false;
-            arrivingPatient = patient;
-            priorityArrival = true;
-            WaitAtReception();
-            return true;
-        }
-
-        internal WaitingRoom(HospitalStaffRoutes routes)
-        {
+            Configure(layout);
             path = routes.Path;
-            seatApproaches = Seats.Select((seat, index) => routes.AddWaitingBench(index, seat.Position, seat.Heading)).ToArray();
+            placeApproaches = Enumerable.Range(0, PlaceCount).Select(index =>
+            {
+                var place = PlaceAt(index);
+                int placeNumber = IsStandingPlace(index) ? index - Seats.Length : index;
+                return routes.AddWaitingPlace(placeNumber, place.Position, place.Heading, IsStandingPlace(index));
+            }).ToArray();
         }
 
-        private int PickFreeSeat(Random selection)
+        private int PickFreePlace(Random selection)
         {
             int[] freeSeats = Enumerable.Range(0, Seats.Length)
                 .Where(index => !occupants.TryGetValue(index, out HospitalReceptionist actor) || !actor.IsAlive)
                 .ToArray();
-            return freeSeats.Length == 0 ? -1 : freeSeats[selection.Next(freeSeats.Length)];
+            if (freeSeats.Length > 0) return freeSeats[selection.Next(freeSeats.Length)];
+            int[] freeStandingPlaces = Enumerable.Range(Seats.Length, StandingPlaces.Length)
+                .Where(index => !occupants.TryGetValue(index, out HospitalReceptionist actor) || !actor.IsAlive)
+                .ToArray();
+            return freeStandingPlaces.Length == 0 ? -1 : freeStandingPlaces[selection.Next(freeStandingPlaces.Length)];
         }
+
+        private bool IsStandingPlace(int index) => index >= Seats.Length;
+
+        private (Vector3 Position, float Heading) PlaceAt(int index) => index < Seats.Length
+            ? Seats[index] : StandingPlaces[index - Seats.Length];
 
         internal bool IsWaiting(Ped patient) => queue.Any(index => occupants[index].IsAlive && occupants[index].Actor == patient);
 
@@ -124,9 +160,10 @@ namespace lumen_sante.Gameplay
                 approach = null; position = default(Vector3); heading = 0; dictionary = null; clip = null;
                 return false;
             }
-            int seatIndex = queue[index];
-            approach = seatApproaches[seatIndex]; position = Seats[seatIndex].Position; heading = Seats[seatIndex].Heading;
-            dictionary = occupants[seatIndex].AnimationDictionary; clip = occupants[seatIndex].AnimationClip;
+            int placeIndex = queue[index];
+            var place = PlaceAt(placeIndex);
+            approach = placeApproaches[placeIndex]; position = place.Position; heading = place.Heading;
+            dictionary = occupants[placeIndex].AnimationDictionary; clip = occupants[placeIndex].AnimationClip;
             return true;
         }
 
@@ -160,21 +197,32 @@ namespace lumen_sante.Gameplay
                 return false;
             }
 
-            int seatIndex = queue[queueIndex];
-            patient = occupants[seatIndex].Release();
-            approach = seatApproaches[seatIndex];
+            int placeIndex = queue[queueIndex];
+            patient = occupants[placeIndex].Release();
+            approach = placeApproaches[placeIndex];
             queue.RemoveAt(queueIndex);
-            occupants.Remove(seatIndex);
+            occupants.Remove(placeIndex);
             return true;
         }
 
         internal void Populate()
         {
-            populationTarget = Math.Min(Seats.Length, random.Next(MinimumOccupants, MaximumOccupants + 1));
-            int count = random.Next(3, 5);
+            Game.LogTrivial("[Lumen Santé] Espera " + path.Routes.Reception.Name + ": " +
+                Seats.Length + " assentos, " + StandingPlaces.Length + " vagas em pé.");
+            if (PlaceCount == 0) return;
+            if (configuredHospital)
+            {
+                // In configured MLOs, have every patient enter through the calibrated route.
+                populationTarget = PlaceCount;
+                ScheduleArrival();
+                return;
+            }
+
+            populationTarget = Math.Min(PlaceCount, random.Next(MinimumOccupants, MaximumOccupants + 1));
+            int count = Math.Min(PlaceCount, random.Next(3, 5));
             for (int index = 0; index < count; index++)
             {
-                OccupySeat(PickFreeSeat(random));
+                OccupyPlace(PickFreePlace(random));
             }
 
             ScheduleArrival();
@@ -182,6 +230,7 @@ namespace lumen_sante.Gameplay
 
         internal void Update(bool canStartArrival)
         {
+            if (PlaceCount == 0) return;
             try
             {
                 if (arrivingPatient == null)
@@ -189,16 +238,15 @@ namespace lumen_sante.Gameplay
                     if (canStartArrival && GameClock.NowMilliseconds >= nextArrival &&
                         occupants.Values.Count(actor => actor.IsAlive) < populationTarget)
                     {
-                        Point spawn = HospitalStaffRoutes.PatientSpawn;
-                        arrivingPatient = PatientAppearance.Create(random, spawn.Position, spawn.Heading);
-                        if (!arrivingPatient.Exists())
+                        Point spawn = path.Routes.PatientSpawn;
+                        Ped created = PatientAppearance.Create(random, spawn.Position, spawn.Heading);
+                        if (created == null || !created.Exists()) throw new InvalidOperationException("Paciente indisponível.");
+                        if (!TryStartArrival(created, false))
                         {
-                            throw new InvalidOperationException("NPC indisponível.");
+                            created.Delete();
+                            throw new InvalidOperationException("Sem rota para uma vaga livre na recepção.");
                         }
-
-                        arrivingPatient.IsPersistent = true;
-                        arrivingPatient.BlockPermanentEvents = true;
-                        StartWalk(ArrivalPhase.ToDoor, spawn, HospitalStaffRoutes.HospitalDoor);
+                        Game.LogTrivial("[Lumen Santé] Paciente chegando à recepção " + path.Routes.Reception.Name + ".");
                     }
                     return;
                 }
@@ -213,33 +261,11 @@ namespace lumen_sante.Gameplay
                 {
                     if (walker.Update(arrivingPatient))
                     {
-                        FinishWalk();
+                        PlaceArrivingPatient();
                     }
                     return;
                 }
 
-                if (GameClock.NowMilliseconds < resumeArrival)
-                {
-                    return;
-                }
-
-                Point idle = HospitalStaffRoutes.PatientArrivalIdle;
-                if (phase == ArrivalPhase.AtDoor)
-                {
-                    StartWalk(ArrivalPhase.ToIdle, HospitalStaffRoutes.HospitalDoor, idle);
-                }
-                else if (phase == ArrivalPhase.AtIdle)
-                {
-                    arrivalSeatIndex = PickFreeSeat(random);
-                    if (arrivalSeatIndex >= 0)
-                    {
-                        StartWalk(ArrivalPhase.ToSeat, idle, seatApproaches[arrivalSeatIndex]);
-                    }
-                    else
-                    {
-                        resumeArrival = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(1000);
-                    }
-                }
             }
             catch (Exception error)
             {
@@ -248,75 +274,41 @@ namespace lumen_sante.Gameplay
             }
         }
 
-        private void FinishWalk()
-        {
-            switch (phase)
-            {
-                case ArrivalPhase.ToDoor:
-                    arrivingPatient.Tasks.Clear();
-                    arrivingPatient.Heading = HospitalStaffRoutes.HospitalDoor.Heading;
-                    phase = ArrivalPhase.AtDoor;
-                    resumeArrival = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(1000);
-                    break;
-                case ArrivalPhase.ToIdle:
-                    WaitAtReception();
-                    break;
-                case ArrivalPhase.ToSeat:
-                    SeatArrivingPatient();
-                    break;
-            }
-        }
-
-        private void WaitAtReception()
-        {
-            Point idle = HospitalStaffRoutes.PatientArrivalIdle;
-            var animation = idle.Animations[random.Next(idle.Animations.Length)];
-            arrivingPatient.Tasks.Clear();
-            try
-            {
-                HospitalReceptionist.LoadAnimation(animation.Dictionary);
-                HospitalReceptionist.PlaceAt(arrivingPatient, idle.Position, idle.Heading,
-                    animation.Dictionary, animation.Clip);
-            }
-            catch (InvalidOperationException error)
-            {
-                Game.LogTrivial("[Lumen Santé] Falha na animação de espera inicial: " + error.Message);
-                arrivingPatient.Tasks.StandStill(7500);
-            }
-
-            phase = ArrivalPhase.AtIdle;
-            resumeArrival = GameClock.NowMilliseconds + GameClock.FromRealMilliseconds(random.Next(4000, 7501));
-        }
-
-        private void SeatArrivingPatient()
+        private void PlaceArrivingPatient()
         {
             Ped patient = arrivingPatient;
-            OccupySeat(arrivalSeatIndex, patient);
+            OccupyPlace(arrivalPlaceIndex, patient);
             arrivingPatient = null;
             ScheduleArrival();
             if (IsWaiting(patient)) PatientReady?.Invoke(patient);
         }
 
-        private void OccupySeat(int seatIndex, Ped pedestrian = null)
+        private void OccupyPlace(int placeIndex, Ped pedestrian = null)
         {
-            if (occupants.TryGetValue(seatIndex, out HospitalReceptionist previousOccupant))
+            if (occupants.TryGetValue(placeIndex, out HospitalReceptionist previousOccupant))
             {
                 previousOccupant.Clear();
-                occupants.Remove(seatIndex);
-                queue.Remove(seatIndex);
+                occupants.Remove(placeIndex);
+                queue.Remove(placeIndex);
             }
 
-            var pose = SeatedPoses[random.Next(SeatedPoses.Length)];
+            bool standing = IsStandingPlace(placeIndex);
+            var pose = standing ? ReceptionStandingIdle : SeatedPoses[random.Next(SeatedPoses.Length)];
             var occupant = new HospitalReceptionist(pose.Dictionary, pose.Clip);
-            var seat = Seats[seatIndex];
+            var place = PlaceAt(placeIndex);
             try
             {
                 HospitalReceptionist.LoadAnimation(pose.Dictionary);
-                pedestrian = pedestrian ?? PatientAppearance.Create(random, seat.Position, seat.Heading);
-                occupant.Seat(pedestrian, seat.Position, seat.Heading);
-                occupants[seatIndex] = occupant;
-                if (pedestrian == arrivingPatient && priorityArrival) queue.Insert(0, seatIndex);
-                else queue.Add(seatIndex);
+                pedestrian = pedestrian ?? PatientAppearance.Create(random, place.Position, place.Heading);
+                if (standing)
+                {
+                    occupant.CreateStanding(pedestrian);
+                    HospitalReceptionist.PlaceAt(pedestrian, place.Position, place.Heading, pose.Dictionary, pose.Clip);
+                }
+                else occupant.Seat(pedestrian, place.Position, place.Heading);
+                occupants[placeIndex] = occupant;
+                if (pedestrian == arrivingPatient && priorityArrival) queue.Insert(0, placeIndex);
+                else queue.Add(placeIndex);
             }
             catch (Exception error)
             {
@@ -325,26 +317,17 @@ namespace lumen_sante.Gameplay
                     pedestrian.Delete();
                 }
                 occupant.Clear();
-                Game.LogTrivial("[Lumen Santé] Falha ao ocupar o assento da recepção " +
-                    (seatIndex + 1) + ": " + error.Message);
+                Game.LogTrivial("[Lumen Santé] Falha ao ocupar a posição de espera " +
+                    (placeIndex + 1) + ": " + error.Message);
             }
-        }
-
-        private void StartWalk(ArrivalPhase nextPhase, Point from, Point to)
-        {
-            Point[] route = path.FindRoute(from, to);
-            if (route == null || route.Length == 0)
-            {
-                throw new InvalidOperationException("Sem rota de " + from.Name + " até " + to.Name + ".");
-            }
-
-            phase = nextPhase;
-            walker.Start(arrivingPatient, from, route);
         }
 
         internal void ScheduleArrival()
         {
-            nextArrival = GameClock.NowMilliseconds + GameClock.Minutes(random.Next(12, 26));
+            if (PlaceCount == 0) return;
+            int minimumMinutes = configuredHospital ? 1 : 12;
+            int maximumMinutes = configuredHospital ? 3 : 26;
+            nextArrival = GameClock.NowMilliseconds + GameClock.Minutes(random.Next(minimumMinutes, maximumMinutes));
         }
 
         private void DiscardArrival()
