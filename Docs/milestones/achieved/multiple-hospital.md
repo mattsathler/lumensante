@@ -1,10 +1,18 @@
 # Multiple Hospital
 
-> **Standby por decisão do usuário em 30/11/2026.** O uso atual fica restrito ao Central Los Santos Medical Center. A implementação e as ferramentas de calibração permanecem preservadas nesta branch. A retomada depende de aprender/criar a navmesh dos hospitais para substituir os pathings manuais e validar a navegação no GTA. A milestone permanece em `ideas`, sem encerramento ou release de Multiple Hospital.
+> **Encerrada com escopo reduzido em 30/11/2026, por decisão do usuário.** O uso entregue permanece restrito ao Central Los Santos. A expansão para múltiplos hospitais fica adiada até criação e validação de navmesh; sua implementação e ferramentas são preservadas.
 
-**Status:** standby até criação e validação de navmesh. Branch: `milestone/multiple-hospital`. [Plano técnico](multiple-hospital-implementacao.md).
+**Status:** encerrada com escopo reduzido; expansão adiada. Branch de origem: `milestone/multiple-hospital`. [Plano técnico e evidências](multiple-hospital-implementacao.md).
 
-## Objetivo
+## Fechamento aceito
+
+O usuário solicitou o fechamento e merge na main após determinar o standby da expansão. O escopo desta entrega é consolidar a base desenvolvida e as correções de pacientes, profissionais, exames, website e navegação, com o runtime restrito ao Central Los Santos. As definições e os dados das outras unidades são preservados.
+
+Não se considera entregue a operação validada de múltiplos hospitais. Navmesh, retomada das outras unidades e testes de integração no GTA continuam pendentes para uma futura milestone. O fechamento não equivale a uma publicação de release no GitHub.
+
+Build Release gerado por `Skills/lumen-sante-build/scripts/Build-Plugin.ps1 -Configuration Release`, em `lumen-sante/bin/Release/lumen-sante.dll`. Distribuir também `lumen-sante/bin/Release/LumenSante/Diseases` (10 JSONs), preservando personalizações da instalação, e o OIV de recursos atualizado. Evidências automatizadas e limitações estão no plano técnico associado.
+
+## Objetivo original (expansão adiada)
 
 Manter todas as unidades hospitalares habilitadas inicializadas e funcionando independentemente da presença do jogador. O jogador escolhe onde trabalhar ao ir à recepção e iniciar o plantão naquele hospital. Cada unidade mantém equipe, agenda, casos e simulação clínica próprios; o website permanece compartilhado e mostra os dados do hospital do plantão atual. Adicionar outras unidades deve depender de configuração e calibração, sem copiar o coordenador clínico nem criar uma variante do website.
 
@@ -40,7 +48,7 @@ Uniformes por função/sexo ficam, como proposta inicial, no cadastro de cada un
 
 O website mostra claramente a unidade do plantão atual e só permite consultar ou alterar os pacientes, leitos, exames e agenda dessa unidade. Sem plantão ativo, mostrar estado indisponível; não expor dados de um contexto anterior.
 
-## Entrega e aceitação
+## Critérios originais da expansão (não atestados neste fechamento)
 
 1. Central reproduz o comportamento atual a partir da configuração modular.
 2. Central e St. Fiacre têm equipes, escalas, agendas e casos isolados, inclusive usando o mesmo perfil médico.

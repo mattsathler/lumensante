@@ -1,8 +1,16 @@
 # Multiple Hospital â€” plano de implementaÃ§Ã£o
 
-Proposta: [Multiple Hospital](multiple-hospital.md). **Status: standby por decisão do usuário; retomada após navmesh.** Base: `8dff772ebc7947fec4d9659d9ffaf10d14305f03`, versÃ£o de arquivo `1.0.0.3`; branch `milestone/multiple-hospital`. Planejamento revisado com GPT-6.1 Terra, esforÃ§o high; implementaÃ§Ã£o com GPT-6 Luna, medium, e integraÃ§Ã£o de checkpoints com GPT-6 Luna, medium. NÃ£o houve commit, merge ou push.
+Proposta: [Multiple Hospital](multiple-hospital.md). **Status: encerrada com escopo reduzido; expansão suspensa até navmesh.** Base: `8dff772ebc7947fec4d9659d9ffaf10d14305f03`, versÃ£o de arquivo `1.0.0.3`; branch `milestone/multiple-hospital`. Planejamento revisado com GPT-6.1 Terra, esforÃ§o high; implementaÃ§Ã£o com GPT-6 Luna, medium, e integraÃ§Ã£o de checkpoints com GPT-6 Luna, medium. NÃ£o houve commit, merge ou push.
 
-## Estado verificado
+## Fechamento com escopo reduzido — 30/11/2026
+
+O usuário autorizou explicitamente fechar esta milestone e fazer merge na main após adiar Multiple Hospital. A aceitação deste fechamento abrange a consolidação do trabalho preservado e as correções no Central Los Santos; não abrange a aprovação dos critérios originais de múltiplas unidades simultâneas. A expansão fica para uma futura milestone após criação/validação de navmesh, substituição da navegação manual e testes no GTA.
+
+Proposta e plano foram arquivados juntos em `Docs/milestones/achieved` como registro deste encerramento de escopo reduzido. Os relatos anteriores de standby/implementação são históricos. O commit de preservação é `231c927`; o fechamento e o merge são registrados no histórico Git. Nenhum dado de hospital foi apagado.
+
+Validação de fechamento: build Release passou; validadores HospitalCatalog, HospitalCaseCheckpoint, HospitalCaseEvolution, StaffRoster, DoctorProfiles, MedicalAgenda, Workers e CareAuthority passaram contra `lumen-sante/bin/Release/lumen-sante.dll`. AutomaticPathing passou com os arquivos de produção. O teste de navegação do website já havia passado na versão de código preservada. A DLL Release e os 10 JSONs de `bin/Release/LumenSante/Diseases` são os artefatos de plugin; o OIV geral versionado contém os recursos do website/mapa. Não há afirmação de novos testes visuais ou de integração no GTA neste fechamento.
+
+## Estado verificado (histórico da implementação)
 
 ### Decisão vigente — standby em 30/11/2026
 

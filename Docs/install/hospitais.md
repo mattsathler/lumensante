@@ -1,6 +1,6 @@
 # Configuração de hospitais
 
-> **Multiple Hospital em standby (30/11/2026).** O runtime está restrito ao Central Los Santos, mesmo se outros JSONs tiverem `Enabled=true`. Os cadastros e as ferramentas são preservados para retomada após criação/validação de navmesh.
+> **Milestone encerrada com escopo reduzido (30/11/2026).** Somente o Central Los Santos executa atualmente. A expansão fica adiada até a navmesh; cadastros e ferramentas são preservados. [Decisão e fechamento](../milestones/achieved/multiple-hospital.md).
 
 As definições ficam em `Plugins/LumenSante/Hospitals/Definitions/<id>.json`. O ID identifica a unidade; `Name` é o nome mostrado. `Enabled` controla a disponibilidade para seleção e não exige que toda a planta esteja cadastrada.
 
