@@ -35,17 +35,14 @@ hospitalRectangle(hospitalPage, 0, 0, 1280, 627, 0xF4F0E9);
 hospitalRectangle(hospitalPage, 0, 0, 1280, 237, 0x103A30);
 hospitalRectangle(hospitalPage, 213, 70, 40, 4, 0xD6B673);
 hospitalLabel("brand", "Lumen Santé", 208, 89, 860, 74, 45, 0xFFFFFF, true);
-hospitalLabel("hospital", "Unidade do plantão", 211, 169, 860, 44, 24, 0xE8DFCE, false);
+hospitalLabel("hospital", "Central Los Santos Medical Center", 211, 169, 860, 44, 24, 0xE8DFCE, false);
 hospitalRectangle(hospitalPage, 212, 284, 856, 144, 0xFFFFFF);
 hospitalLabel("heading", "Atendimento hospitalar", 239, 309, 800, 46, 29, 0x103A30, true);
-hospitalLabel("description", "Prontuários, exames e agenda seguem a unidade ativa no seu plantão.", 239, 368, 800, 40, 19, 0x4A5E56, false);
+hospitalLabel("description", "Prontuários, exames e agenda do Central Los Santos Medical Center.", 239, 368, 800, 40, 19, 0x4A5E56, false);
 
 function currentHospitalName()
 {
-   var context = TIMELINE.dataProviderUI[92];
-   if (context != undefined && context.length >= 4 && context[3] == 1 && String(context[1]).length > 0)
-      return String(context[1]);
-   return "Sem plantão ativo";
+   return "Central Los Santos Medical Center";
 }
 
 TIMELINE.displayPage = function(pageName)

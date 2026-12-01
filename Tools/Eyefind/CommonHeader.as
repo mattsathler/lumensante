@@ -10,15 +10,15 @@ if (!TIMELINE.isMP)
       content._y = Math.max(Math.min(0, 627 - height), Math.min(0, preservedScrollY));
    };
 
-   TIMELINE.lumenSyncHospitalContext = function()
+   TIMELINE.lumenSyncDutySession = function()
    {
       var context = this.dataProviderUI[92];
-      // A partial data refresh must not be treated as a hospital change.
-      if (context == undefined || context.length < 4) return false;
-      var signature = context.slice(0,4).join("|");
-      if (signature != this.lumenHospitalContext)
+      // A partial data refresh must not be treated as a duty-session change.
+      if (context == undefined || context.length < 2) return false;
+      var signature = context.slice(0,2).join("|");
+      if (signature != this.lumenDutySession)
       {
-         this.lumenHospitalContext = signature;
+         this.lumenDutySession = signature;
          this.lumenPatientId = "";
          this.lumenAgendaPatientId = undefined;
          this.lumenAgendaConfirm = "";
@@ -36,12 +36,11 @@ if (!TIMELINE.isMP)
          this.CONTENT.lumenPatients.removeMovieClip();
          this.CONTENT.lumenAgenda.removeMovieClip();
       }
-      return context != undefined && context.length >= 4 && context[3] == 1;
+      return context != undefined && context.length >= 2 && context[1] == 1;
    };
    TIMELINE.lumenHospitalName = function()
    {
-      var context = this.dataProviderUI[92];
-      return context != undefined && context.length >= 4 && context[3] == 1 ? String(context[1]) : "Sem plantão ativo";
+      return "Central Los Santos Medical Center";
    };
    TIMELINE.lumenSetPageButtons = function(page, pageButtons)
    {
@@ -116,7 +115,7 @@ if (!TIMELINE.isMP)
       header._y = -content._y;
       header.swapDepths(content.getNextHighestDepth());
       var contextData = this.dataProviderUI[92];
-      var contextKey = contextData == undefined ? "" : contextData.slice(0,4).join("|");
+      var contextKey = contextData == undefined ? "" : contextData.slice(0,2).join("|");
       for (var buttonIndex = 0; buttonIndex < pageButtons.length; buttonIndex++)
       {
          var guardedButton = pageButtons[buttonIndex]._parent;
@@ -128,7 +127,7 @@ if (!TIMELINE.isMP)
             guardedButton.buttonEvent = function()
             {
                var currentContext = this.lumenSite.dataProviderUI[92];
-               var currentKey = currentContext == undefined ? "" : currentContext.slice(0,4).join("|");
+               var currentKey = currentContext == undefined ? "" : currentContext.slice(0,2).join("|");
                if (currentKey != this.lumenContextKey) return;
                this.lumenOriginalEvent();
             };

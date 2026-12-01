@@ -12,24 +12,24 @@ function definition(file, name) {
 const removed = { removeMovieClip() {} };
 const calls = [];
 const timeline = {
-    dataProviderUI: { 92: ['st-friacre', 'St. Friacre', 2, 1] },
+    dataProviderUI: { 92: [2, 1] },
     CONTENT: { lumenHospital: removed, lumenPatients: removed, lumenAgenda: removed },
     lumenRenderPatients: value => calls.push(value),
     lumenRenderAgenda() {}, lumenRenderHome() {}
 };
 const context = vm.createContext({ TIMELINE: timeline, lumenPopulateOriginal() {} });
-vm.runInContext(definition('CommonHeader.as', 'lumenSyncHospitalContext'), context);
-assert(timeline.lumenSyncHospitalContext());
+vm.runInContext(definition('CommonHeader.as', 'lumenSyncDutySession'), context);
+assert(timeline.lumenSyncDutySession());
 timeline.lumenPatientId = 'patient-a';
 delete timeline.dataProviderUI[92];
-assert.strictEqual(timeline.lumenSyncHospitalContext(), false);
+assert.strictEqual(timeline.lumenSyncDutySession(), false);
 assert.strictEqual(timeline.lumenPatientId, 'patient-a', 'Partial updates must preserve selected patient');
-timeline.dataProviderUI[92] = ['st-friacre', 'St. Friacre', 2, 1];
-assert(timeline.lumenSyncHospitalContext());
+timeline.dataProviderUI[92] = [2, 1];
+assert(timeline.lumenSyncDutySession());
 assert.strictEqual(timeline.lumenPatientId, 'patient-a', 'Same context must preserve selected patient');
-timeline.dataProviderUI[92] = ['central-los-santos', 'Central', 3, 1];
-assert(timeline.lumenSyncHospitalContext());
-assert.strictEqual(timeline.lumenPatientId, '', 'Real context changes must clear selected patient');
+timeline.dataProviderUI[92] = [3, 1];
+assert(timeline.lumenSyncDutySession());
+assert.strictEqual(timeline.lumenPatientId, '', 'Duty-session changes must clear selected patient');
 vm.runInContext(definition('EyefindHome.as', 'POPULATE_TEXT'), context);
 timeline.POPULATE_TEXT('PACIENTES', null, true);
 timeline.POPULATE_TEXT('PACIENTES', null, true);
@@ -77,3 +77,18 @@ timeline.lumenResizePreservingScroll(1000);
 assert.strictEqual(timeline.CONTENT._y, -373, 'Shrinking content must clamp to new bottom rather than jump to top');
 assert.strictEqual(timeline.resetScroll, false);
 console.log('Scroll preservation passed: top, middle, bottom, button refresh and shrinking content.');
+// Exercise the production renderer with the complete eight-field Central agenda payload.
+vm.runInContext(definition('AgendaSite.as', 'lumenRenderAgenda'), context);
+timeline.CONTENT.lumenLoading = removed;
+timeline.CONTENT.lumenAgenda = removed;
+timeline.CONTENT.createEmptyMovieClip = () => { throw new Error('agenda-render-started'); };
+timeline.dataProviderUI[92] = [3, 1];
+timeline.dataProviderUI[95] = [1, 'a'.repeat(32), '30/11/2026', 0, 0, 1, '', 3];
+assert.throws(() => timeline.lumenRenderAgenda(false), /agenda-render-started/,
+    'Complete Central agenda data must reach rendering');
+timeline.dataProviderUI[95][7] = 2;
+assert.doesNotThrow(() => timeline.lumenRenderAgenda(false),
+    'Agenda from a prior duty session must not render');
+vm.runInContext(definition('CommonHeader.as', 'lumenHospitalName'), context);
+assert.strictEqual(timeline.lumenHospitalName(), 'Central Los Santos Medical Center');
+console.log('Central website contract passed: eight-field agenda, stale duty-session rejection and fixed identity.');

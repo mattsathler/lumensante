@@ -75,23 +75,21 @@ namespace lumen_sante.Gameplay
             this.log = log;
             try
             {
+                var profileDirectory = new DirectoryInfo(Path.GetDirectoryName(path));
+                Guid profileId;
+                if (Path.GetFileName(path) == "agenda.json" &&
+                    profileDirectory.Parent?.Name == "Agendas" && Guid.TryParseExact(profileDirectory.Name, "N", out profileId))
+                {
+                    string root = profileDirectory.Parent.Parent.FullName;
+                    CentralDataMigration.Import(root, Path.Combine("Agendas", profileDirectory.Name, "agenda.json"), payload =>
+                    {
+                        ReadData(payload);
+                        return payload;
+                    }, log);
+                }
                 if (!File.Exists(path)) return;
                 saved = File.ReadAllText(path, Encoding.UTF8);
-                Data loaded = json.Deserialize<Data>(saved);
-                if (loaded == null || loaded.Version != 1 || loaded.Appointments == null || loaded.Records == null ||
-                    loaded.GeneratedThrough < 0 || loaded.GeneratedThrough > DateTime.MaxValue.Ticks ||
-                    loaded.Appointments.Any(item => item == null || item.Id == Guid.Empty ||
-                        item.Due <= 0 || item.Due > DateTime.MaxValue.Ticks || !Enum.IsDefined(typeof(Status), item.State) ||
-                        string.IsNullOrWhiteSpace(item.Name) || (item.Age.HasValue && (item.Age.Value < 18 || item.Age.Value > 89)) ||
-                        (item.Outfit != null && item.Outfit.Length != 52)) ||
-                    loaded.Appointments.Select(item => item.Id).Distinct().Count() != loaded.Appointments.Count ||
-                    loaded.Records.Any(record => record?.Orders == null || !record.Orders.IsValid() ||
-                        (record.Age.HasValue && (record.Age.Value < 18 || record.Age.Value > 89)) ||
-                        record.NextEvolutionTicks < 0 || record.NextEvolutionTicks > DateTime.MaxValue.Ticks) ||
-                    loaded.Records.Select(item => item.Orders.Id).Distinct().Count() != loaded.Records.Count ||
-                    loaded.Appointments.Any(item => (item.FollowUp || item.PatientId != Guid.Empty) &&
-                        !loaded.Records.Any(record => record.Orders.Id == item.PatientId)))
-                    throw new InvalidDataException("Formato da agenda inválido.");
+                Data loaded = ReadData(saved);
                 data = loaded;
                 foreach (Appointment item in Appointments.Where(item => item.State == Status.Arrived))
                     item.State = Status.Scheduled;
@@ -102,6 +100,26 @@ namespace lumen_sante.Gameplay
                 Available = false;
                 log("Agenda indisponível: " + error.Message);
             }
+        }
+
+        private Data ReadData(string payload)
+        {
+            Data loaded = json.Deserialize<Data>(payload);
+            if (loaded == null || loaded.Version != 1 || loaded.Appointments == null || loaded.Records == null ||
+                loaded.GeneratedThrough < 0 || loaded.GeneratedThrough > DateTime.MaxValue.Ticks ||
+                loaded.Appointments.Any(item => item == null || item.Id == Guid.Empty ||
+                    item.Due <= 0 || item.Due > DateTime.MaxValue.Ticks || !Enum.IsDefined(typeof(Status), item.State) ||
+                    string.IsNullOrWhiteSpace(item.Name) || (item.Age.HasValue && (item.Age.Value < 18 || item.Age.Value > 89)) ||
+                    (item.Outfit != null && item.Outfit.Length != 52)) ||
+                loaded.Appointments.Select(item => item.Id).Distinct().Count() != loaded.Appointments.Count ||
+                loaded.Records.Any(record => record?.Orders == null || !record.Orders.IsValid() ||
+                    (record.Age.HasValue && (record.Age.Value < 18 || record.Age.Value > 89)) ||
+                    record.NextEvolutionTicks < 0 || record.NextEvolutionTicks > DateTime.MaxValue.Ticks) ||
+                loaded.Records.Select(item => item.Orders.Id).Distinct().Count() != loaded.Records.Count ||
+                loaded.Appointments.Any(item => (item.FollowUp || item.PatientId != Guid.Empty) &&
+                    !loaded.Records.Any(record => record.Orders.Id == item.PatientId)))
+                throw new InvalidDataException("Formato da agenda inválido.");
+            return loaded;
         }
 
         internal static DateTime ReadGameDate()

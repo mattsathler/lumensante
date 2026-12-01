@@ -8,7 +8,7 @@ if (!TIMELINE.isMP)
 
    TIMELINE.lumenRenderAgenda = function(newPage)
    {
-      if (!this.lumenSyncHospitalContext())
+      if (!this.lumenSyncDutySession())
       {
          this.lumenShowLoading("Sem plantão ativo · Agenda indisponível");
          return;
@@ -22,9 +22,9 @@ if (!TIMELINE.isMP)
       }
       var content = this.CONTENT;
       var data = this.dataProviderUI[95];
-      var hospitalContext = this.dataProviderUI[92];
-      if (data == undefined || data.length < 9 || String(data[1]).length != 32 ||
-          data[7] != hospitalContext[0] || data[8] != hospitalContext[2])
+      var dutySession = this.dataProviderUI[92];
+      if (data == undefined || data.length < 8 || String(data[1]).length != 32 ||
+          data[7] != dutySession[0])
       {
          if (content.lumenAgenda == undefined) this.lumenShowLoading("Los Santos Medical Center · Agenda");
          return;

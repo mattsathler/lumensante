@@ -57,7 +57,7 @@ if (!TIMELINE.isMP)
 
    TIMELINE.lumenRenderPatients = function(newPage)
    {
-      if (!this.lumenSyncHospitalContext())
+      if (!this.lumenSyncDutySession())
       {
          this.lumenShowLoading("Sem plantão ativo · Pacientes indisponíveis");
          return;
@@ -85,9 +85,9 @@ if (!TIMELINE.isMP)
       }
       if (newPage && this.lumenPatientId == "") this.browser.setFlags(20, 1);
       var summaryData = this.dataProviderUI[97];
-      var hospitalContext = this.dataProviderUI[92];
+      var dutySession = this.dataProviderUI[92];
       if (summaryData == undefined || summaryData[0] != 2601 ||
-          summaryData[6] != hospitalContext[0] || summaryData[7] != hospitalContext[2])
+          summaryData[6] != dutySession[0])
       {
          if (content.lumenPatients == undefined) this.lumenShowLoading("Los Santos Medical Center · Pacientes");
          return;

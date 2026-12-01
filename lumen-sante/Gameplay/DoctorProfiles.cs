@@ -97,35 +97,10 @@ namespace lumen_sante.Gameplay
             }
         }
 
-        internal string AgendaPath(Guid id, string hospitalId = "central-los-santos")
+        internal string AgendaPath(Guid id)
         {
-            if (id == Guid.Empty || string.IsNullOrWhiteSpace(hospitalId) || hospitalId.Any(character =>
-                !((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '-')))
-                throw new ArgumentException("Identificador de hospital ou médico inválido.");
-            string hospitalRoot = Path.Combine(root, "Hospitals", hospitalId);
-            string destination = Path.Combine(hospitalRoot, "Agendas", id.ToString("N"), "agenda.json");
-            if (hospitalId == "central-los-santos" && !File.Exists(destination))
-            {
-                string legacy = Path.Combine(root, "Agendas", id.ToString("N"), "agenda.json");
-                if (File.Exists(legacy))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                    string temporary = destination + ".migration." + Guid.NewGuid().ToString("N") + ".tmp";
-                    try
-                    {
-                        File.Copy(legacy, temporary, false);
-                        var migrated = new MedicalAgenda(temporary, message => log("Migração de agenda: " + message));
-                        if (!migrated.Available) throw new InvalidDataException("Agenda antiga inválida; arquivo original preservado.");
-                        File.Move(temporary, destination);
-                        log("Agenda antiga foi migrada para o Central; arquivo original preservado: " + legacy);
-                    }
-                    finally
-                    {
-                        if (File.Exists(temporary)) File.Delete(temporary);
-                    }
-                }
-            }
-            return destination;
+            if (id == Guid.Empty) throw new ArgumentException("Identificador de médico inválido.");
+            return Path.Combine(root, "Agendas", id.ToString("N"), "agenda.json");
         }
         internal T Copy<T>(T value) => json.Deserialize<T>(json.Serialize(value));
         internal string EditStamp<T>(T value) => json.Serialize(value);

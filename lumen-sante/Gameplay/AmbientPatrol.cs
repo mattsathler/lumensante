@@ -213,7 +213,7 @@ namespace lumen_sante.Gameplay
 
                 if (entering)
                 {
-                    FollowPortal(path.Routes.Reception, Travel.EnteringToReception);
+                    FollowPortal(HospitalStaffRoutes.Reception, Travel.EnteringToReception);
                     return;
                 }
 
@@ -244,7 +244,7 @@ namespace lumen_sante.Gameplay
             }
 
             CancelOptionalAction();
-            FollowPortal(path.Routes.PatientSpawn, Travel.LeavingToOutside);
+            FollowPortal(HospitalStaffRoutes.PatientSpawn, Travel.LeavingToOutside);
             return true;
         }
 
