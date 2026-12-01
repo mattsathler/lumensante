@@ -72,11 +72,9 @@
     <Compile Include="Gameplay\NativeStartupIntro.cs" />
     <Compile Include="Gameplay\StartupReadiness.cs" />
     <Compile Include="Gameplay\HospitalShift.Workers.cs" />
-    <Compile Include="Gameplay\HospitalCatalog.cs" />
-    <Compile Include="Gameplay\HospitalLayout.cs" />
-    <Compile Include="Gameplay\HospitalDuty.cs" />
+    <Compile Include="Gameplay\CentralDataMigration.cs" />
+    <Compile Include="Gameplay\HospitalSceneReadiness.cs" />
     <Compile Include="Gameplay\HospitalCaseCheckpoint.cs" />
-    <Compile Include="Gameplay\HospitalCalibration.cs" />
     <Compile Include="Gameplay\HospitalCaseEvolution.cs" />
     <Compile Include="Clinical\DiseaseCatalog.cs" />
     <Compile Include="Clinical\DiseaseCatalogLoader.cs" />
@@ -99,7 +97,6 @@
     <Compile Include="Interface\UniformMenu.cs" />
     <Compile Include="Interface\BedManagementPanel.Agenda.cs" />
     <Compile Include="Gameplay\HospitalPath.cs" />
-    <Compile Include="Gameplay\HospitalPath.Automatic.cs" />
     <Compile Include="Gameplay\NpcWalking.cs" />
     <Compile Include="Gameplay\NpcRoute.cs" />
     <Compile Include="Gameplay\AmbientPatrol.cs" />

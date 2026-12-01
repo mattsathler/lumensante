@@ -1,6 +1,6 @@
 # Instalação dos recursos
 
-`Lumen Santé - Resources.oiv` é o instalador geral: hospitais Central Los Santos e St Fiacre, jalecos, site no Eyefind e recursos do celular. Abra Tools → Package Installer no OpenIV e instale na pasta mods, com o GTA fechado. A DLL e as doenças continuam sendo instaladas separadamente.
+`Lumen Santé - Resources.oiv` é o instalador geral: hospital Central Los Santos, jalecos, site no Eyefind e recursos do celular. Abra Tools → Package Installer no OpenIV e instale na pasta mods, com o GTA fechado. A DLL e as doenças continuam sendo instaladas separadamente. Na Single Hospital, atualize também o OIV: o contrato de dados do website mudou junto com a DLL.
 
 `NP Hospital 4.0 - Legacy.oiv` instala o mapa NP Hospital como alternativa. Ele ocupa o mesmo prédio do hospital incluído no OIV geral; instale apenas um dos dois mapas por vez. O instalador separado não remove o outro DLC automaticamente.
 
@@ -12,5 +12,5 @@ Para gerar o instalador alternativo, use `./Build-NpHospitalPackage.ps1`. O DLC 
 
 Parâmetros do OIV geral: `-SourceDirectory`, `-HospitalDlcPath` e `-OutputPath`. Atualizações do site, celular e jalecos devem ser copiadas para os arquivos correspondentes de `Packages/Resources/content` antes de gerar novamente.
 
-O St Fiacre mantém o fix validado: overlay=true, disabled=true e persistent=true nos dois RPF_FILE. Consulte `Skills/lumen-sante-dlc-maps/SKILL.md` para outros mapas. O pacote combinado ainda requer teste no jogo.
-Para regenerar o site e o celular a partir dos filmes locais do jogo, consulte [o computador Eyefind](../milestones/ideas/computador-eyefind.md). Para atualizar os jalecos, consulte [a instalação do jaleco](instalacao-jaleco.md).
+O plugin opera exclusivamente no Central. Não é necessário instalar St. Fiacre nem cadastrar outras unidades. O mapa alternativo NP Hospital é um artefato separado e não implica suporte clínico a uma segunda unidade. Confira a instalação do Central e o website no GTA V Legacy após atualizar os recursos.
+Para regenerar o site e o celular a partir dos filmes locais do jogo, consulte [o computador Eyefind](../milestones/achieved/computador-eyefind.md). Para atualizar os jalecos, consulte [a instalação do jaleco](instalacao-jaleco.md).

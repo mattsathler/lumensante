@@ -23,51 +23,26 @@ namespace lumen_sante.Gameplay
             return state == 0 ? 1 : state;
         }
 
-        private HospitalLayout configuredLayout;
-        internal void Configure(HospitalLayout layout)
-        {
-            configuredLayout = layout;
-            configuredDiagnosticRooms = layout?.Layout == "configured-v1"
-            ? layout.DiagnosticRooms.Select(room => (room.Name, room.DoctorSeat.Position, room.DoctorHeading,
-                room.DoctorInteraction.Position, room.PatientSeat.Position, room.PatientHeading, room.Table.Position,
-                room.TableHeading, room.TableExit.Position,
-                room.Route.Select(point => (point.Position, point.Heading)).ToArray())).ToArray() : null;
-            configuredInpatientRooms = layout?.Layout == "configured-v1"
-                ? layout.InpatientRooms.Select(room => (room.Name, room.Bed.Position, room.Heading,
-                    room.InteractionPoint.Position, room.Unit)).ToArray() : null;
-        }
-
-        private static readonly Vector3 DefaultShiftPoint = new Vector3(354.0f, -1397.0f, 32.0f);
-        private Vector3 ShiftPoint => configuredLayout?.Layout == "configured-v1"
-            ? configuredLayout.GetPoint("clinical.duty").Position : DefaultShiftPoint;
-        private static readonly (Vector3 Position, float Heading) DefaultConsultationRouteEntrance =
+        private static readonly Vector3 ShiftPoint = new Vector3(354.0f, -1397.0f, 32.0f);
+        internal static readonly (Vector3 Position, float Heading) ConsultationRouteEntrance =
             (new Vector3(349.914f, -1403.067f, 32.505f), 230.4f);
-        private static readonly (Vector3 Position, float Heading) DefaultDiagnosticOneCorridor =
+        internal static readonly (Vector3 Position, float Heading) DiagnosticOneCorridor =
             (new Vector3(364.000f, -1414.226f, 32.505f), 134.5f);
-        private static readonly (Vector3 Position, float Heading) DefaultDiagnosticTwoCorridor =
+        internal static readonly (Vector3 Position, float Heading) DiagnosticTwoCorridor =
             (new Vector3(368.086f, -1418.346f, 32.505f), 232.0f);
-        internal (Vector3 Position, float Heading) ConsultationRouteEntrance => configuredLayout?.Layout == "configured-v1"
-            ? (configuredLayout.GetPoint("clinical.consultationRouteEntrance").Position,
-                configuredLayout.GetPoint("clinical.consultationRouteEntrance").Heading) : DefaultConsultationRouteEntrance;
-        internal (Vector3 Position, float Heading) DiagnosticOneCorridor => configuredLayout?.Layout == "configured-v1"
-            ? (configuredLayout.GetPoint("clinical.diagnosticOneCorridor").Position,
-                configuredLayout.GetPoint("clinical.diagnosticOneCorridor").Heading) : DefaultDiagnosticOneCorridor;
-        internal (Vector3 Position, float Heading) DiagnosticTwoCorridor => configuredLayout?.Layout == "configured-v1"
-            ? (configuredLayout.GetPoint("clinical.diagnosticTwoCorridor").Position,
-                configuredLayout.GetPoint("clinical.diagnosticTwoCorridor").Heading) : DefaultDiagnosticTwoCorridor;
         private static readonly (string Name, Vector3 DoctorSeat, float DoctorHeading, Vector3 DoctorInteraction,
             Vector3 PatientSeat, float PatientHeading, Vector3 Table, float TableHeading, Vector3 TableExit,
-            (Vector3 Position, float Heading)[] Route)[] DefaultDiagnosticRooms =
+            (Vector3 Position, float Heading)[] Route)[] DiagnosticRooms =
         {
             ("Sala Diagnóstico II", new Vector3(364.570f, -1419.356f, 32.00f), 46.2f,
                 new Vector3(364.03f, -1419.77f, 32.51f), new Vector3(362.636f, -1418.714f, 31.955f), 251.8f,
                 new Vector3(362.067f, -1421.484f, 33.221f), 51.9f, new Vector3(362.25f, -1420.60f, 32.51f),
-                new[] { DefaultConsultationRouteEntrance, DefaultDiagnosticOneCorridor,
+                new[] { ConsultationRouteEntrance, DiagnosticOneCorridor,
                     (new Vector3(361.593f, -1418.238f, 32.505f), 246.2f) }),
             ("Sala Diagnóstico III", new Vector3(368.598f, -1422.852f, 32.055f), 41.1f,
                 new Vector3(368.546f, -1422.840f, 32.505f), new Vector3(366.862f, -1422.129f, 31.955f), 253.4f,
                 new Vector3(363.155f, -1424.863f, 33.215f), 231.6f, new Vector3(363.880f, -1424.329f, 32.505f),
-                new[] { DefaultConsultationRouteEntrance, DefaultDiagnosticTwoCorridor,
+                new[] { ConsultationRouteEntrance, DiagnosticTwoCorridor,
                     (new Vector3(365.606f, -1421.805f, 32.505f), 219.9f) })
         };
         private const int PlayerDiagnosticRoomIndex = 0;
@@ -75,7 +50,7 @@ namespace lumen_sante.Gameplay
         private const string InspectionClip = "base";
         private const string VitalsAnimation = "anim@amb@business@bgen@bgen_inspecting@";
         private const string VitalsClip = "inspecting_med_lookingaround_inspector";
-        private static readonly (string Name, Vector3 Bed, float Heading, Vector3 InteractionPoint, InpatientUnit Unit)[] DefaultInpatientRooms =
+        private static readonly (string Name, Vector3 Bed, float Heading, Vector3 InteractionPoint, InpatientUnit Unit)[] InpatientRooms =
         {
             ("Quarto 1", new Vector3(356.498f, -1417.208f, 37.415f), 45.9f, new Vector3(357f, -1416f, 36f), InpatientUnit.Room),
             ("Quarto 2", new Vector3(361.020f, -1421.058f, 37.464f), 48.3f, new Vector3(361.020f, -1421.058f, 36.05f), InpatientUnit.Room),
@@ -90,16 +65,6 @@ namespace lumen_sante.Gameplay
             WardBed("VII", new Vector3(365.114f, -1402.882f, 33.453f), 140.5f)
         };
         private static readonly int[] InpatientBlipColors = { 3, 5, 7, 17, 1, 2, 18, 19, 27, 46, 52 };
-
-        private (string Name, Vector3 DoctorSeat, float DoctorHeading, Vector3 DoctorInteraction,
-            Vector3 PatientSeat, float PatientHeading, Vector3 Table, float TableHeading, Vector3 TableExit,
-            (Vector3 Position, float Heading)[] Route)[] configuredDiagnosticRooms;
-        private (string Name, Vector3 DoctorSeat, float DoctorHeading, Vector3 DoctorInteraction,
-            Vector3 PatientSeat, float PatientHeading, Vector3 Table, float TableHeading, Vector3 TableExit,
-            (Vector3 Position, float Heading)[] Route)[] DiagnosticRooms => configuredDiagnosticRooms ?? DefaultDiagnosticRooms;
-
-        private (string Name, Vector3 Bed, float Heading, Vector3 InteractionPoint, InpatientUnit Unit)[] configuredInpatientRooms;
-        private (string Name, Vector3 Bed, float Heading, Vector3 InteractionPoint, InpatientUnit Unit)[] InpatientRooms => configuredInpatientRooms ?? DefaultInpatientRooms;
 
         private static (string Name, Vector3 Bed, float Heading, Vector3 InteractionPoint, InpatientUnit Unit)
             WardBed(string number, Vector3 position, float heading)
@@ -190,14 +155,13 @@ namespace lumen_sante.Gameplay
         }
 
         internal void Run(HospitalStaffRoutes routes, WaitingRoom waitingRoom, AmbientPopulation population, bool startedDuringLoading, Func<bool> consumeShiftToggle, Func<bool> consumeResidenceRequest,
-            Func<Ped, bool> isHospitalSceneReady, Action<Ped, bool, bool> updateAmbient,
-            string hospitalId = "central-los-santos", string hospitalName = "Central Los Santos Medical Center")
+            Func<Ped, bool> isHospitalSceneReady, Action<Ped, bool, bool> updateAmbient)
         {
             Point[] tableOrigins = DiagnosticRooms.Select((room, index) => routes.AddDiagnosticTransferAccess(
                 index, room.Name, room.Table, room.TableExit, room.TableHeading, room.Route[room.Route.Length - 1])).ToArray();
             Point[] inpatientRoomDestinations = InpatientRooms.Select((room, index) =>
                 room.Unit == InpatientUnit.Room
-                    ? routes.UpperFloor.AddInpatientRoomAccess(routes.Path, index)
+                    ? HospitalUpperFloor.AddInpatientRoomAccess(routes.Path, index)
                     : routes.AddWardBedAccess(room.Name, room.InteractionPoint, room.Heading)).ToArray();
             var consultationAccess = DiagnosticRooms.Select((room, index) =>
                 routes.AddConsultationAccess(index, room.PatientSeat, room.PatientHeading,
@@ -205,7 +169,7 @@ namespace lumen_sante.Gameplay
             Point[] doctorAccess = DiagnosticRooms.Select((room, index) => routes.AddDoctorWorkAccess(
                 index, room.DoctorInteraction, room.DoctorHeading, consultationAccess[index].Access)).ToArray();
             var menuPool = new MenuPool();
-            var menu = new UIMenu("Lumen Santé", hospitalName);
+            var menu = new UIMenu("Lumen Santé", "Central Los Santos Medical Center");
             var shiftAction = MenuPalette.Item("Iniciar plantão", ActionTone.Accent);
             var callPatient = MenuPalette.Item("Chamar paciente", ActionTone.Accent, enabled: false);
             var uniformEditorAction = MenuPalette.Item("Uniformes da equipe", ActionTone.Neutral);
@@ -229,6 +193,7 @@ namespace lumen_sante.Gameplay
             var cases = consultations.Concat(inpatients).Concat(restoredCases).Concat(receptionCases.Values);
             var dischargedCases = new List<PatientCase>();
             bool caseCheckpointLoaded = false;
+            bool caseCheckpointWritable = true;
             long caseCheckpointGeneration = 0;
             long nextCaseCheckpointAt = 0;
 
@@ -282,9 +247,8 @@ namespace lumen_sante.Gameplay
             int hospitalBrowserHandle = 0;
             long nextWebsiteUpdate = 0;
             int previousWebsitePage = -1;
-            int websiteContextGeneration = 1;
-            bool? previousContextOnDuty = null;
-            string previousContextHospital = null;
+            int websiteDutyGeneration = 1;
+            bool? previousWebsiteDuty = null;
             var websiteClock = Stopwatch.StartNew();
             uint internetScript = NativeFunction.CallByHash<uint>(0xD24D37CC275948CCUL, "appinternet");
             Guid[] websitePatientIds = Array.Empty<Guid>();
@@ -658,7 +622,7 @@ namespace lumen_sante.Gameplay
                     if (!autonomous)
                         Game.DisplayNotification("A rede ainda não conecta a espera a " + DiagnosticRooms[roomIndex].Name +
                             ". Confira se há waypoints cadastrados neste hospital e recarregue o plugin após editar a rede.");
-                    Game.LogTrivial("[Lumen Santé] Chamada bloqueada em " + hospitalId +
+                    Game.LogTrivial("[Lumen Santé] Chamada bloqueada em " + "Central Los Santos" +
                         ": sem rota entre " + pickup.Name + " e " + DiagnosticRooms[roomIndex].Name + ".");
                     return false;
                 }
@@ -1017,7 +981,7 @@ namespace lumen_sante.Gameplay
                     if (author.IsPlayer) Game.DisplayNotification("Não há ponto de pathing disponível para a alta.");
                     return false;
                 }
-                Point[] exit = routes.Path.FindRoute(origin, routes.PatientSpawn);
+                Point[] exit = routes.Path.FindRoute(origin, HospitalStaffRoutes.PatientSpawn);
                 if (exit == null || exit.Length == 0)
                 {
                     if (author.IsPlayer) Game.DisplayNotification("Não há rota disponível para a saída do hospital.");
@@ -1162,8 +1126,8 @@ namespace lumen_sante.Gameplay
                     Ped returning = null;
                     try
                     {
-                        returning = new Ped(admission.Model, routes.PatientSpawn.Position,
-                            routes.PatientSpawn.Heading);
+                        returning = new Ped(admission.Model, HospitalStaffRoutes.PatientSpawn.Position,
+                            HospitalStaffRoutes.PatientSpawn.Heading);
                         admission.Appearance.Apply(returning);
                         waitingRoom.ReceiveReturningPatient(returning);
                         admission.Ped = returning;
@@ -1225,7 +1189,7 @@ namespace lumen_sante.Gameplay
             {
                 if (!agendas.TryGetValue(owner, out MedicalAgenda schedule))
                 {
-                    schedule = new MedicalAgenda(doctorProfiles.AgendaPath(owner, hospitalId),
+                    schedule = new MedicalAgenda(doctorProfiles.AgendaPath(owner),
                         message => Game.LogTrivial("[Lumen Santé] " + message));
                     agendas.Add(owner, schedule);
                     RestoreAgendaRecords(owner, schedule);
@@ -1271,7 +1235,7 @@ namespace lumen_sante.Gameplay
             }
 
             string CaseCheckpointPath() => HospitalCaseCheckpoint.PathFor(
-                System.IO.Path.Combine(PluginPaths.InstallationDirectory, "LumenSante"), hospitalId);
+                System.IO.Path.Combine(PluginPaths.InstallationDirectory, "LumenSante"));
 
             long FutureCheckpointEvent(DateTime gameDate, long deadline, long now)
             {
@@ -1282,11 +1246,11 @@ namespace lumen_sante.Gameplay
 
             bool SaveCaseCheckpoint(DateTime gameDate)
             {
+                if (!caseCheckpointLoaded || !caseCheckpointWritable) return false;
                 if (gameDate == default(DateTime)) return false;
                 var data = new HospitalCaseCheckpoint.Data
                 {
-                    HospitalId = hospitalId,
-                    LayoutVersion = configuredLayout?.LayoutRevision ?? 1,
+                    LayoutVersion = 1,
                     Generation = ++caseCheckpointGeneration,
                     SavedAtTicks = gameDate.Ticks
                 };
@@ -1350,18 +1314,24 @@ namespace lumen_sante.Gameplay
             {
                 if (caseCheckpointLoaded) return;
                 caseCheckpointLoaded = true;
+                caseCheckpointWritable = false;
                 HospitalCaseCheckpoint.Data data;
                 try
                 {
-                    data = HospitalCaseCheckpoint.Load(CaseCheckpointPath(), hospitalId,
-                        configuredLayout?.LayoutRevision ?? 1, message => Game.LogTrivial("[Lumen Santé] " + message));
+                    data = HospitalCaseCheckpoint.Load(CaseCheckpointPath(), message => Game.LogTrivial("[Lumen Santé] " + message));
                 }
                 catch (Exception error)
                 {
+                    caseCheckpointWritable = false;
                     Game.LogTrivial("[Lumen Santé] Casos do hospital não foram restaurados para preservar o checkpoint: " + error.Message);
                     return;
                 }
-                if (data.Cases.Count == 0) return;
+                if (data.Cases.Count == 0)
+                {
+                    caseCheckpointGeneration = data.Generation;
+                    caseCheckpointWritable = true;
+                    return;
+                }
                 caseCheckpointGeneration = data.Generation;
                 long now = GameClock.NowMilliseconds;
                 var restored = new List<(HospitalCaseCheckpoint.Case Saved, PatientCase Patient)>();
@@ -1486,7 +1456,8 @@ namespace lumen_sante.Gameplay
                         restoredCases.Add(patient);
                     }
                 }
-                Game.LogTrivial("[Lumen Santé] Checkpoint retomado: " + restored.Count + " casos em " + hospitalId + ".");
+                caseCheckpointWritable = true;
+                Game.LogTrivial("[Lumen Santé] Checkpoint retomado: " + restored.Count + " casos no Central Los Santos.");
                 RefreshPatientList();
             }
 
@@ -1604,7 +1575,7 @@ namespace lumen_sante.Gameplay
                             break;
                         }
                     }
-                    Point spawn = routes.PatientSpawn;
+                    Point spawn = HospitalStaffRoutes.PatientSpawn;
                     Ped arriving = null;
                     try
                     {
@@ -1926,7 +1897,7 @@ namespace lumen_sante.Gameplay
                 }
             }
 
-            var deceasedMenu = new UIMenu("Paciente", hospitalName);
+            var deceasedMenu = new UIMenu("Paciente", "Central Los Santos Medical Center");
             var coronersAction = MenuPalette.Item("Chamar os Coroners", ActionTone.Accent);
             deceasedMenu.AddItem(coronersAction);
             menuPool.Add(deceasedMenu);
@@ -2237,8 +2208,6 @@ namespace lumen_sante.Gameplay
                     return;
                 }
 
-                if (starting && !HospitalDuty.Begin(hospitalId)) return;
-                if (!starting) HospitalDuty.End(hospitalId);
                 shiftPlayer = starting ? player : null;
                 if (!starting)
                 {
@@ -2271,7 +2240,7 @@ namespace lumen_sante.Gameplay
                 menu.Visible = false;
                 uniformMenu.Open();
             };
-            workers = new WorkerCoordinator(this, routes.Path, population, waitingRoom, consultations, doctorAccess,
+            workers = new WorkerCoordinator(routes.Path, population, waitingRoom, consultations, doctorAccess,
                 inpatientRoomDestinations,
                 () => cases.Where(patient => patient != null).ToArray(), CallPatientToRoom, AdmitPatient, DischargePatient,
                 (admission, order, author) => RequestPatientExam(admission, order, false, author), ReturnToWaiting,
@@ -2291,8 +2260,6 @@ namespace lumen_sante.Gameplay
                 while (true)
                 {
                     GameFiber.Yield();
-                    bool interactive = HospitalDuty.IsInteractive(hospitalId);
-                    if (!interactive) goto SimulationTick;
                     if (phoneShortcut.Update()) RequestHospitalWebsite(true);
                     if (websiteOpenStage != 0 && ((!websiteOpenFromPhone && !hospitalComputer.IsUsingNativeBrowser) ||
                         websiteClock.ElapsedMilliseconds - websiteOpenStarted >= 10000))
@@ -2370,13 +2337,11 @@ namespace lumen_sante.Gameplay
                         internetOpen &&
                         NativeFunction.CallByHash<int>(0x97D47996FC48CBADUL) == 2 &&
                         (hospitalPage == 7 || hospitalPage == 8 || hospitalPage == 9);
-                    bool contextOnDuty = shiftPlayer != null && shiftPlayer == Game.LocalPlayer.Character;
-                    if (!previousContextOnDuty.HasValue || previousContextOnDuty.Value != contextOnDuty ||
-                        !StringComparer.Ordinal.Equals(previousContextHospital, hospitalId))
+                    bool websiteOnDuty = shiftPlayer != null && shiftPlayer == Game.LocalPlayer.Character;
+                    if (!previousWebsiteDuty.HasValue || previousWebsiteDuty.Value != websiteOnDuty)
                     {
-                        previousContextOnDuty = contextOnDuty;
-                        previousContextHospital = hospitalId;
-                        websiteContextGeneration = websiteContextGeneration % 500000 + 1;
+                        previousWebsiteDuty = websiteOnDuty;
+                        websiteDutyGeneration = websiteDutyGeneration % 500000 + 1;
                         websitePatientGeneration = websitePatientGeneration % 500000 + 1;
                         websiteAgendaGeneration = websiteAgendaGeneration % 500000 + 1;
                         NativeFunction.Natives.RESET_GLOBAL_ACTIONSCRIPT_FLAG(17);
@@ -2638,8 +2603,7 @@ namespace lumen_sante.Gameplay
                             }
                             var accessibleIds = new HashSet<Guid>(patientIds);
                             DateTime headerTime = MedicalAgenda.ReadGameDate();
-                            SendWebsiteSlot(92, contextOnDuty ? hospitalId : "", contextOnDuty ? hospitalName : "",
-                                websiteContextGeneration, contextOnDuty ? 1 : 0);
+                            SendWebsiteSlot(92, websiteDutyGeneration, websiteOnDuty ? 1 : 0);
                             SendWebsiteSlot(98,
                                 headerTime == default(DateTime) ? "--/--/----" : headerTime.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR")),
                                 headerTime == default(DateTime) ? "--:--" : headerTime.ToString("HH:mm", CultureInfo.GetCultureInfo("pt-BR")));
@@ -2697,7 +2661,7 @@ namespace lumen_sante.Gameplay
                                     agendaAvailable ? agendaNow.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR")) : "",
                                     agendaAvailable ? ((int)agendaNow.DayOfWeek + 6) % 7 : 0,
                                     appointments.Length, websiteAgendaGeneration, websiteAgendaFeedback ?? "",
-                                    contextOnDuty ? hospitalId : "", websiteContextGeneration);
+                                    websiteDutyGeneration);
                             }
                             var selectedPatient = hospitalPage == 8 ? visiblePatients.FirstOrDefault(entry =>
                                 entry.Orders.AdmissionId == websiteSelectedPatient) : default(BedManagementPanel.PatientEntry);
@@ -2755,7 +2719,7 @@ namespace lumen_sante.Gameplay
                                 shiftPlayer == null ? 0 : cases.Count(patient => patient?.Orders != null &&
                                     IsAccessible(patient) && patient.Location == PatientLocation.WaitingReception),
                                 visiblePatients.Length, websitePatientGeneration,
-                                contextOnDuty ? hospitalId : "", websiteContextGeneration);
+                                websiteDutyGeneration);
                             if (sendFailed)
                             {
                                 nextWebsiteUpdate = websiteClock.ElapsedMilliseconds + 250;
@@ -2777,7 +2741,6 @@ namespace lumen_sante.Gameplay
 
                     doctors.ProcessCloseShortcut();
                     uniformMenu.ProcessCloseShortcut();
-                    SimulationTick:
                     GameClock.Update();
                     if (Game.IsPaused)
                     {
@@ -2791,7 +2754,7 @@ namespace lumen_sante.Gameplay
                     }
 
                     Ped player = Game.LocalPlayer.Character;
-                    bool playerAvailable = interactive && player != null && player.Exists() && player.IsAlive;
+                    bool playerAvailable = player != null && player.Exists() && player.IsAlive;
                     if (startupFadeOwned)
                     {
                         if (startupFadeClock.ElapsedMilliseconds >= 45000)
@@ -2821,7 +2784,6 @@ namespace lumen_sante.Gameplay
                     if (shiftPlayer != null && (!playerAvailable || player != shiftPlayer))
                     {
                         hospitalComputer.Close();
-                        HospitalDuty.End(hospitalId);
                         shiftPlayer = null;
                         ClosePlayerInteraction();
                         shiftAction.Text = "Iniciar plantão";
@@ -3091,7 +3053,6 @@ namespace lumen_sante.Gameplay
                         Game.LogTrivial("[Lumen Santé] Visita de enfermagem interrompida: " + error.Message);
                     }
 
-                    if (!interactive) continue;
                     bool onFoot = playerAvailable && player.IsOnFoot;
                     bool atReception = onFoot &&
                         (player.Position - ShiftPoint).LengthSquared() <= ShiftInteractionDistanceSquared;

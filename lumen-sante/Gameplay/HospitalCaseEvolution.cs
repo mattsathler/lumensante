@@ -4,7 +4,7 @@ using lumen_sante.Clinical;
 
 namespace lumen_sante.Gameplay
 {
-    // Pure, replayable clinical clock for cases whose hospital is not currently active.
+    // Pure, replayable clinical clock for Central cases restored after an absence.
     // Persisted dates are wall-clock DateTime ticks. Severity keeps its direct clock
     // interval; the separate pulse clock applies GameClock's 30x real-time conversion.
     internal static class HospitalCaseEvolution

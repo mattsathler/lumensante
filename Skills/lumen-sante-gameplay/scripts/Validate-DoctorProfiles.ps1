@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 param([string]$AssemblyPath = 'lumen-sante/bin/Release/lumen-sante.dll')
 
 $ErrorActionPreference = 'Stop'
@@ -95,10 +95,8 @@ try {
         [void][IO.Directory]::CreateDirectory($oldDirectory)
         [IO.File]::Copy($legacyPath, [IO.Path]::Combine($oldDirectory, 'agenda.json'))
     }
-    $firstPath = Call $profiles AgendaPath @($one.Id, 'central-los-santos')
-    $secondPath = Call $profiles AgendaPath @($two.Id, 'central-los-santos')
-    $otherHospitalPath = Call $profiles AgendaPath @($one.Id, 'st-fiacre')
-    Assert ($firstPath -ne $otherHospitalPath) 'The same doctor must have a separate agenda per hospital.'
+    $firstPath = Call $profiles AgendaPath @($one.Id)
+    $secondPath = Call $profiles AgendaPath @($two.Id)
     Assert ($firstPath -ne $secondPath) 'Both profiles share a save path.'
     $firstAgenda = Open-Agenda $firstPath
     $secondAgenda = Open-Agenda $secondPath

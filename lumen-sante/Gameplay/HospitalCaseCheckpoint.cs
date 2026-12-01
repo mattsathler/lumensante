@@ -8,17 +8,16 @@ using lumen_sante.Clinical;
 
 namespace lumen_sante.Gameplay
 {
-    /// <summary>Versioned per-hospital clinical checkpoint. Contains no game handles or animations.</summary>
+    /// <summary>Versioned Central clinical checkpoint. Contains no game handles or animations.</summary>
     internal static class HospitalCaseCheckpoint
     {
-        internal const int CurrentVersion = 1;
+        internal const int CurrentVersion = 2;
         private const int MaximumBytes = 16 * 1024 * 1024;
 
         internal sealed class Data
         {
             public int Version { get; set; } = CurrentVersion;
-            public string HospitalId { get; set; }
-            public int LayoutVersion { get; set; }
+            public int LayoutVersion { get; set; } = 1;
             public long Generation { get; set; }
             public long SavedAtTicks { get; set; }
             public List<Case> Cases { get; set; } = new List<Case>();
@@ -80,13 +79,24 @@ namespace lumen_sante.Gameplay
             }
         }
 
-        internal static string PathFor(string installationRoot, string hospitalId)
+        private sealed class LegacyHeader
         {
-            if (string.IsNullOrWhiteSpace(installationRoot) || string.IsNullOrWhiteSpace(hospitalId) ||
-                hospitalId.Any(character => !((character >= 'a' && character <= 'z') ||
-                    (character >= '0' && character <= '9') || character == '-')))
-                throw new ArgumentException("Caminho ou ID de hospital inválido.");
-            return Path.Combine(installationRoot, "Hospitals", hospitalId, "cases.json");
+            public int Version { get; set; }
+            public string HospitalId { get; set; }
+        }
+
+        internal static string PathFor(string installationRoot) => Path.Combine(installationRoot, "cases.json");
+
+        private static string ConvertLegacy(string payload)
+        {
+            var serializer = new JavaScriptSerializer { MaxJsonLength = MaximumBytes };
+            LegacyHeader header = serializer.Deserialize<LegacyHeader>(payload);
+            if (header == null || header.Version != 1 || header.HospitalId != "central-los-santos")
+                throw new InvalidDataException("Checkpoint legado não pertence ao Central ou tem versão incompatível.");
+            Data data = serializer.Deserialize<Data>(payload);
+            data.Version = CurrentVersion;
+            if (!Valid(data)) throw new InvalidDataException("Checkpoint legado do Central inválido.");
+            return serializer.Serialize(data);
         }
 
         internal static long GameClockToTicks(DateTime date, long deadline, long nowMilliseconds)
@@ -105,17 +115,17 @@ namespace lumen_sante.Gameplay
             return nowMilliseconds > long.MaxValue - remainingMilliseconds ? long.MaxValue : nowMilliseconds + remainingMilliseconds;
         }
 
-        internal static Data Load(string path, string hospitalId, int layoutVersion, Action<string> log)
+        internal static Data Load(string path, Action<string> log)
         {
             try
             {
-                if (!PathMatchesHospital(path, hospitalId)) throw new InvalidDataException("Caminho do checkpoint não corresponde à unidade.");
-                if (!File.Exists(path)) return new Data { HospitalId = hospitalId, LayoutVersion = layoutVersion };
+                CentralDataMigration.Import(Path.GetDirectoryName(path), "cases.json", ConvertLegacy, log);
+                if (!File.Exists(path)) return new Data();
                 var info = new FileInfo(path);
                 if (info.Length <= 0 || info.Length > MaximumBytes) throw new InvalidDataException("Tamanho de checkpoint inválido.");
                 var serializer = new JavaScriptSerializer { MaxJsonLength = MaximumBytes };
                 Data data = serializer.Deserialize<Data>(File.ReadAllText(path, Encoding.UTF8));
-                if (!Valid(data, hospitalId, layoutVersion)) throw new InvalidDataException("Formato, hospital, versão ou casos inválidos.");
+                if (!Valid(data)) throw new InvalidDataException("Formato, versão ou casos inválidos.");
                 return data;
             }
             catch (Exception error) when (StorageError(error))
@@ -127,7 +137,7 @@ namespace lumen_sante.Gameplay
 
         internal static bool Save(string path, Data data, Action<string> log)
         {
-            if (!Valid(data, data?.HospitalId, data?.LayoutVersion ?? 0) || !PathMatchesHospital(path, data?.HospitalId))
+            if (!Valid(data))
             {
                 log?.Invoke("Checkpoint clínico não gravado: validação de dados falhou.");
                 return false;
@@ -153,10 +163,10 @@ namespace lumen_sante.Gameplay
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
 
-        internal static bool Valid(Data data, string hospitalId, int layoutVersion)
+        internal static bool Valid(Data data)
         {
-            if (data == null || data.Version != CurrentVersion || data.HospitalId != hospitalId ||
-                data.LayoutVersion != layoutVersion || data.Generation < 0 || data.SavedAtTicks < 0 ||
+            if (data == null || data.Version != CurrentVersion ||
+                data.LayoutVersion != 1 || data.Generation < 0 || data.SavedAtTicks < 0 ||
                 data.SavedAtTicks > DateTime.MaxValue.Ticks || data.Cases == null || data.Cases.Count > 1000 ||
                 (data.Cases.Count > 0 && data.SavedAtTicks == 0))
                 return false;
@@ -188,20 +198,5 @@ namespace lumen_sante.Gameplay
             error is UnauthorizedAccessException || error is ArgumentException || error is InvalidOperationException ||
             error is FormatException;
 
-        private static bool PathMatchesHospital(string path, string hospitalId)
-        {
-            if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(hospitalId)) return false;
-            try
-            {
-                string full = Path.GetFullPath(path);
-                DirectoryInfo hospital = new DirectoryInfo(Path.GetDirectoryName(full));
-                DirectoryInfo hospitals = hospital.Parent;
-                return string.Equals(Path.GetFileName(full), "cases.json", StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(hospital.Name, hospitalId, StringComparison.OrdinalIgnoreCase) &&
-                    hospitals != null && string.Equals(hospitals.Name, "Hospitals", StringComparison.OrdinalIgnoreCase);
-            }
-            catch (Exception error) when (error is ArgumentException || error is IOException || error is NotSupportedException)
-            { return false; }
-        }
     }
 }

@@ -168,7 +168,7 @@ namespace lumen_sante.Gameplay
 
             AmbientRole role = patientSlot && (!workerSlot || random.Next(2) == 0)
                 ? AmbientRole.Patient : PickWorkerRole();
-            Spawn(role, path.Routes.PatientSpawn, entering: true);
+            Spawn(role, HospitalStaffRoutes.PatientSpawn, entering: true);
             ScheduleArrival();
         }
 

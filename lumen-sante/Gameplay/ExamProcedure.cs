@@ -13,8 +13,7 @@ namespace lumen_sante.Gameplay
         internal string NurseName => nurse.Name;
         internal string NurseId => nurse.StaffId;
         internal enum Result { Running, Completed, Cancelled }
-        private enum Stage { ToBed, AtBed, ToEquipment, Exam, BedsideCollection, Processing, Returning, ReturningCancelled, Cancelled }
-        private const int BedsideCollectionAnimationMilliseconds = 5000;
+        private enum Stage { ToBed, AtBed, ToEquipment, Exam, Returning, ReturningCancelled, Cancelled }
 
         private readonly HospitalPath path;
         private readonly AmbientPatrol nurse;
@@ -23,7 +22,6 @@ namespace lumen_sante.Gameplay
         private readonly Vector3 bed;
         private readonly float bedHeading;
         private readonly bool consultationChair;
-        private readonly bool bedsideBloodDraw;
         private readonly string chairDictionary;
         private readonly string chairClip;
         private int duration;
@@ -35,7 +33,6 @@ namespace lumen_sante.Gameplay
         private Point nurseOrigin;
         private Stage stage;
         private long resumeAt;
-        private long collectionEndsAt;
         private bool nurseReleased;
         private bool nurseAtStation;
         private bool patientAtStation;
@@ -58,9 +55,6 @@ namespace lumen_sante.Gameplay
             var stations = routes.ExamRoutes.For(order.Kind);
             staffStation = stations.Staff;
             patientStation = stations.Patient;
-            if ((order.Kind == ExamKind.Mri || order.Kind == ExamKind.XRay) && staffStation == null)
-                throw new InvalidOperationException("A estação deste exame não está configurada neste hospital.");
-            bedsideBloodDraw = order.Kind == ExamKind.Laboratory && staffStation == null;
             nurseOrigin = nurse.AssignToExam();
             try
             {
@@ -81,9 +75,9 @@ namespace lumen_sante.Gameplay
             if (!CanGroupOrders) throw new InvalidOperationException("A realização do exame já começou.");
             duration = Math.Max(duration, milliseconds);
         }
-        internal ExamStatus OrderStatus => stage == Stage.Exam || stage == Stage.BedsideCollection
+        internal ExamStatus OrderStatus => stage == Stage.Exam
             ? ExamStatus.InProgress
-            : stage == Stage.Processing || stage == Stage.Returning ? ExamStatus.Processing : ExamStatus.Pending;
+            : stage == Stage.Returning ? ExamStatus.Processing : ExamStatus.Pending;
 
         internal Result Update()
         {
@@ -133,20 +127,6 @@ namespace lumen_sante.Gameplay
                         StartReturn();
                     }
                     break;
-                case Stage.BedsideCollection:
-                    if (GameClock.NowMilliseconds >= collectionEndsAt)
-                    {
-                        ReleaseNurse();
-                        stage = Stage.Processing;
-                    }
-                    break;
-                case Stage.Processing:
-                    if (GameClock.NowMilliseconds >= resumeAt)
-                    {
-                        ReleaseNurse();
-                        return Result.Completed;
-                    }
-                    break;
                 case Stage.Returning:
                     bool nurseReturned = Arrived(staffWalk, nurse.Actor.Actor);
                     bool patientReturned = !PatientAway || Arrived(patientWalk, patient);
@@ -174,21 +154,7 @@ namespace lumen_sante.Gameplay
         {
             if (staffStation == null)
             {
-                if (bedsideBloodDraw)
-                {
-                    Pose(nurse.Actor.Actor, roomCenter.Position, roomCenter.Heading,
-                        "missfbi5ig_20b", "do_experiment_idle_scientist", freeze: false);
-                    long startedAt = GameClock.NowMilliseconds;
-                    resumeAt = startedAt + duration;
-                    collectionEndsAt = Math.Min(resumeAt,
-                        startedAt + GameClock.FromRealMilliseconds(BedsideCollectionAnimationMilliseconds));
-                    stage = Stage.BedsideCollection;
-                    return;
-                }
-                else
-                {
-                    nurse.Actor.Actor.Tasks.StandStill(-1);
-                }
+                nurse.Actor.Actor.Tasks.StandStill(-1);
                 resumeAt = GameClock.NowMilliseconds + duration;
                 stage = Stage.Exam;
                 return;

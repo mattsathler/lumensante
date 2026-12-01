@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 [CmdletBinding()]
 param([string]$AssemblyPath = (Join-Path $PSScriptRoot '../../../lumen-sante/bin/Debug/lumen-sante.dll'))
 
@@ -42,16 +42,16 @@ function New-Case {
     return $value
 }
 
-function New-Data([string]$hospitalId = 'central-los-santos', [int]$layout = 7) {
+function New-Data {
     $value = [Activator]::CreateInstance($dataType)
-    $value.HospitalId = $hospitalId; $value.LayoutVersion = $layout
+    $value.LayoutVersion = 1
     $value.Generation = 12; $value.SavedAtTicks = [DateTime]::UtcNow.Ticks
     $value.Cases.Add((New-Case))
     return $value
 }
 
-function Invoke-Valid($value, [string]$hospitalId = 'central-los-santos', [int]$layout = 7) {
-    return [bool]$valid.Invoke($null, [object[]]@($value.PSObject.BaseObject, [string]$hospitalId, [int]$layout))
+function Invoke-Valid($value) {
+    return [bool]$valid.Invoke($null, [object[]]@($value.PSObject.BaseObject))
 }
 
 function Invoke-Save([string]$path, $value) {
@@ -59,9 +59,9 @@ function Invoke-Save([string]$path, $value) {
     return [bool]$save.Invoke($null, [object[]]@([string]$path, $value.PSObject.BaseObject, $logger))
 }
 
-function Invoke-Load([string]$path, [string]$hospitalId = 'central-los-santos', [int]$layout = 7) {
+function Invoke-Load([string]$path) {
     $logger = [Action[string]]{ param($message) }
-    return $load.Invoke($null, [object[]]@([string]$path, [string]$hospitalId, [int]$layout, $logger)).PSObject.BaseObject
+    return $load.Invoke($null, [object[]]@([string]$path, $logger)).PSObject.BaseObject
 }
 
 function Expect-Invalid($value, [string]$name) {
@@ -73,33 +73,21 @@ function Read-BytesSignature([string]$path) {
 }
 
 try {
-    $expectedPath = [IO.Path]::Combine($tempRoot, 'Hospitals', 'central-los-santos', 'cases.json')
-    $actualPath = $pathFor.Invoke($null, [object[]]@([string]$tempRoot, [string]'central-los-santos'))
-    if ($actualPath -ne $expectedPath) { $problems.Add('PathFor não gerou a árvore isolada esperada.') }
+    $expectedPath = [IO.Path]::Combine($tempRoot, 'cases.json')
+    $actualPath = $pathFor.Invoke($null, [object[]]@([string]$tempRoot))
+    if ($actualPath -ne $expectedPath) { $problems.Add('PathFor não gerou a pasta única esperada.') }
 
     $data = New-Data
     if (!(Invoke-Valid $data)) { throw 'Fixture de checkpoint deveria ser válida.' }
     if (!(Invoke-Save $actualPath $data)) { throw 'Save falhou no roundtrip inicial.' }
     $before = Read-BytesSignature $actualPath
     $loaded = Invoke-Load $actualPath
-    if ($loaded.HospitalId -ne $data.HospitalId -or $loaded.LayoutVersion -ne $data.LayoutVersion -or
+    if ($loaded.Version -ne 2 -or $loaded.LayoutVersion -ne $data.LayoutVersion -or
         $loaded.Generation -ne $data.Generation -or $loaded.Cases.Count -ne 1 -or
         $loaded.Cases[0].Orders.Id -ne $data.Cases[0].Orders.Id -or
         $loaded.Cases[0].RandomState -ne $data.Cases[0].RandomState -or
         ($loaded.Cases[0].Appearance -join ',') -ne ($data.Cases[0].Appearance -join ',')) {
         $problems.Add('Roundtrip não preservou os dados do checkpoint.')
-    }
-
-    if (Invoke-Valid $data 'st-fiacre' 7) { $problems.Add('Valid aceitou outro HospitalId.') }
-    if (Invoke-Valid $data 'central-los-santos' 8) { $problems.Add('Valid aceitou outra versão de layout.') }
-    foreach ($mismatch in @(@('st-fiacre', 7), @('central-los-santos', 8))) {
-        $rejected = $false
-        try { $null = Invoke-Load $actualPath $mismatch[0] $mismatch[1] }
-        catch { $rejected = $true }
-        if (!$rejected) { $problems.Add("Load aceitou destino incompatível ($($mismatch[0]), layout $($mismatch[1])).") }
-    }
-    if (!(Test-Path -LiteralPath $actualPath) -or $before -ne (Read-BytesSignature $actualPath)) {
-        $problems.Add('Load com destino incompatível alterou o arquivo original.')
     }
 
     $invalid = New-Data; $invalid.Cases[0].Appearance = [int[]]::new(51)
@@ -125,13 +113,6 @@ try {
     $duplicate = New-Data; $secondCase = New-Case; $secondCase.Orders.Id = $duplicate.Cases[0].Orders.Id; $duplicate.Cases.Add($secondCase)
     Expect-Invalid $duplicate 'ID de caso duplicado'
 
-    foreach ($unsafeId in @('../outside', 'a/b', 'UpperCase', '.', '')) {
-        $rejected = $false
-        try { $null = $pathFor.Invoke($null, [object[]]@([string]$tempRoot, [string]$unsafeId)) }
-        catch { $rejected = $true }
-        if (!$rejected) { $problems.Add("PathFor aceitou ID inseguro: '$unsafeId'.") }
-    }
-
     $badSave = New-Data; $badSave.Cases[0].Risk = 21
     if (Invoke-Save $actualPath $badSave) { $problems.Add('Save aceitou dados inválidos.') }
     if ($before -ne (Read-BytesSignature $actualPath)) {
@@ -142,22 +123,6 @@ try {
     if (Invoke-Save $actualPath $duplicateSave) { $problems.Add('Save aceitou IDs duplicados.') }
     if ($before -ne (Read-BytesSignature $actualPath)) {
         $problems.Add('Save de IDs duplicados alterou bytes existentes.')
-    }
-
-    $misdirectedPath = [IO.Path]::Combine($tempRoot, 'Hospitals', 'st-fiacre', 'cases.json')
-    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($misdirectedPath)) | Out-Null
-    $misdirectedSentinel = [Text.Encoding]::UTF8.GetBytes('do-not-replace')
-    [IO.File]::WriteAllBytes($misdirectedPath, $misdirectedSentinel)
-    $misdirectedBefore = Read-BytesSignature $misdirectedPath
-    if (Invoke-Save $misdirectedPath $data) {
-        $problems.Add('Save aceitou gravar HospitalId central-los-santos no destino st-fiacre.')
-        $wrongLoadRejected = $false
-        try { $null = Invoke-Load $misdirectedPath 'st-fiacre' 7 }
-        catch { $wrongLoadRejected = $true }
-        if (!$wrongLoadRejected) { $problems.Add('Load no hospital de destino aceitou o checkpoint de outro hospital.') }
-    }
-    if ($misdirectedBefore -ne (Read-BytesSignature $misdirectedPath)) {
-        $problems.Add('Save com destino incorreto alterou bytes preexistentes.')
     }
 
     $temporaryDirectory = $actualPath + '.tmp'
@@ -179,8 +144,25 @@ try {
         $problems.Add('Load não rejeitou/preservou o arquivo corrompido.')
     }
 
+    Add-Type -AssemblyName System.Web.Extensions
+    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $serializer.MaxJsonLength = 16777216
+    $legacyRoot = Join-Path $tempRoot 'legacy'
+    $legacyPath = Join-Path $legacyRoot 'Hospitals/central-los-santos/cases.json'
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($legacyPath))
+    $fixture = New-Data
+    $legacyPayload = $serializer.Serialize($fixture.PSObject.BaseObject).Replace('"Version":2', '"Version":1,"HospitalId":"central-los-santos"')
+    [IO.File]::WriteAllText($legacyPath, $legacyPayload)
+    $migratedPath = Join-Path $legacyRoot 'cases.json'
+    $migrated = Invoke-Load $migratedPath
+    if ($migrated.Version -ne 2 -or $migrated.Cases.Count -ne 1 -or
+        $migrated.Cases[0].Orders.Id -ne $fixture.Cases[0].Orders.Id -or
+        $migrated.Cases[0].ClinicalRandomState -ne $fixture.Cases[0].ClinicalRandomState -or
+        [IO.File]::ReadAllText($legacyPath) -ne $legacyPayload) {
+        $problems.Add('Migração v1 não preservou identidade, estado clínico ou fonte.')
+    }
     if ($problems.Count -gt 0) { throw ($problems -join [Environment]::NewLine) }
-    Write-Output 'HospitalCaseCheckpoint validado: roundtrip, isolamento, limites, duplicatas, atomicidade, falha de gravação e traversal.'
+    Write-Output 'Checkpoint Central validado: roundtrip v2, migração v1 com paciente, limites, duplicatas, atomicidade e falha de gravação.'
 }
 finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
