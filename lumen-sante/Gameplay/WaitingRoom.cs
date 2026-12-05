@@ -10,6 +10,7 @@ namespace lumen_sante.Gameplay
     {
         private const int MinimumOccupants = 10;
         private const int MaximumOccupants = 14;
+        private const int ReservedConsultationPlaces = 2;
         private readonly Random random = new Random();
         private readonly HospitalPath path;
         private readonly NpcRoute walker = new NpcRoute();
@@ -67,6 +68,8 @@ namespace lumen_sante.Gameplay
         internal event Action<Ped> PatientReady;
         internal bool CanReceiveReturningPatient => Seats.Length > 0 && arrivingPatient == null &&
             Enumerable.Range(0, Seats.Length).Any(index => !occupants.TryGetValue(index, out HospitalReceptionist actor) || !actor.IsAlive);
+        internal bool CanReceiveNewPatient => CanReceiveReturningPatient &&
+            occupants.Values.Count(actor => actor.IsAlive) < Seats.Length - ReservedConsultationPlaces;
         internal Point ArrivalSpawnPoint => HospitalStaffRoutes.PatientArrivalIdle;
 
         internal void ReceiveReturningPatient(Ped patient)
@@ -80,7 +83,7 @@ namespace lumen_sante.Gameplay
 
         private bool TryStartArrival(Ped patient, bool priority)
         {
-            if (!CanReceiveReturningPatient || patient == null || !patient.Exists()) return false;
+            if (!(priority ? CanReceiveReturningPatient : CanReceiveNewPatient) || patient == null || !patient.Exists()) return false;
             int place = PickFreePlace(random);
             if (place < 0) return false;
             Point[] route = path.FindRouteFromPosition(patient.Position, placeApproaches[place], out Point origin);
@@ -174,7 +177,8 @@ namespace lumen_sante.Gameplay
 
         internal void Populate()
         {
-            populationTarget = Math.Min(Seats.Length, random.Next(MinimumOccupants, MaximumOccupants + 1));
+            populationTarget = Math.Min(Seats.Length - ReservedConsultationPlaces,
+                random.Next(MinimumOccupants, MaximumOccupants + 1));
             int count = Math.Min(Seats.Length, random.Next(3, 5));
             for (int index = 0; index < count; index++)
             {

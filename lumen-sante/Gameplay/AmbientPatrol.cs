@@ -83,6 +83,23 @@ namespace lumen_sante.Gameplay
         internal bool CanTakeExam => Role == AmbientRole.Nurse && CountsInside && !retiring && !assignedToExam;
         internal bool CanTakeDoctorWork => IsDoctor && CountsInside && !retiring && !assignedToExam && !walker.IsWalking;
 
+        internal HospitalNow.Observation Observe()
+        {
+            bool alive = Actor.IsAlive;
+            return new HospitalNow.Observation
+            {
+                Id = StaffId, Name = Name,
+                Role = Role == AmbientRole.Nurse ? "nurse" : Role == AmbientRole.Surgeon ? "surgeon" : "doctor",
+                Alive = alive, Present = alive && CountsInside, Entering = IsEntering, Leaving = IsLeaving,
+                Retiring = retiring, Reserved = assignedToExam,
+                Available = Role == AmbientRole.Nurse ? CanTakeExam : CanTakeDoctorWork,
+                Description = assignedToExam ? "Atividade não informada" : IsEntering ? "Chegando ao hospital" : IsLeaving ? "Saindo do hospital" :
+                    usingPhone ? "Usando telefone" : socialPartner != null ? "Conversando com colega" : walker.IsWalking ? "Circulando" : retiring ? "Aguardando saída" : "Disponível",
+                Place = assignedToExam ? null : walker.IsWalking ? destination?.Name : currentStop?.Name,
+                Destination = !assignedToExam && walker.IsWalking
+            };
+        }
+
         internal void TryStartWalkingGlance(AmbientPatrol other)
         {
             long now = GameClock.NowMilliseconds;

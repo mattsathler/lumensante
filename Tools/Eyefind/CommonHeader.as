@@ -84,24 +84,24 @@ if (!TIMELINE.isMP)
          header.brand.multiline = true; header.brand.wordWrap = true; header.brand.selectable = false;
          header.brand.text = this.lumenHospitalName();
          header.brand.setTextFormat(new TextFormat("$Font2",15,0xFFFFFF,true));
-         header.createTextField("clock",header.getNextHighestDepth(),898,17,300,32);
+         header.createTextField("clock",header.getNextHighestDepth(),930,17,270,32);
          header.clock.selectable = false; header.clock.multiline = false; header.clock.wordWrap = false;
          header.clock.defaultTextFormat = clockFormat;
          header.clock.text = "Carregando horário do hospital...";
          header.clock.setTextFormat(clockFormat);
-         var names = ["Início", "Pacientes", "Agenda"];
-         var icons = ["home", "person", "calendar"];
-         var destinations = ["WWW_LUMENSANTE_COM", "WWW_LUMENSANTE_COM_S_PACIENTES", "WWW_LUMENSANTE_COM_S_AGENDA"];
-         var ids = ["LUMEN", "PACIENTES", "AGENDA"];
+         var names = ["Início", "Pacientes", "Agenda", "Agora"];
+         var icons = ["home", "person", "calendar", "all"];
+         var destinations = ["WWW_LUMENSANTE_COM", "WWW_LUMENSANTE_COM_S_PACIENTES", "WWW_LUMENSANTE_COM_S_AGENDA", "WWW_LUMENSANTE_COM_S_AGORA"];
+         var ids = ["LUMEN", "PACIENTES", "AGENDA", "AGORA"];
          header.lumenButtons = [];
          var browser = this.browser;
          for (var i = 0; i < names.length; i++)
          {
-            var x = 402 + i * 155;
+            var x = 350 + i * 139;
             if (ids[i] == page)
             {
                var active = header.createEmptyMovieClip("active" + i, header.getNextHighestDepth());
-               active.beginFill(0x1A604C); active.moveTo(x,8); active.lineTo(x+146,8); active.lineTo(x+146,54);
+               active.beginFill(0x1A604C); active.moveTo(x,8); active.lineTo(x+130,8); active.lineTo(x+130,54);
                active.lineTo(x,54); active.lineTo(x,8); active.endFill();
             }
             this.lumenDrawIcon(header,"navIcon" + i,icons[i],x + 12,22,18,0xFFFFFF);

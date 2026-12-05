@@ -155,7 +155,8 @@ namespace lumen_sante.Gameplay
         }
 
         internal void Run(HospitalStaffRoutes routes, WaitingRoom waitingRoom, AmbientPopulation population, bool startedDuringLoading, Func<bool> consumeShiftToggle, Func<bool> consumeResidenceRequest,
-            Func<Ped, bool> isHospitalSceneReady, Action<Ped, bool, bool> updateAmbient)
+            Func<Ped, bool> isHospitalSceneReady, Action<Ped, bool, bool> updateAmbient,
+            Func<HospitalNow.Observation[]> observeReception)
         {
             Point[] tableOrigins = DiagnosticRooms.Select((room, index) => routes.AddDiagnosticTransferAccess(
                 index, room.Name, room.Table, room.TableExit, room.TableHeading, room.Route[room.Route.Length - 1])).ToArray();
@@ -248,8 +249,27 @@ namespace lumen_sante.Gameplay
             long nextWebsiteUpdate = 0;
             int previousWebsitePage = -1;
             int websiteDutyGeneration = 1;
+            int websiteNowSequence = 0;
+            bool websiteNowFailureLogged = false;
             bool? previousWebsiteDuty = null;
             var websiteClock = Stopwatch.StartNew();
+
+            HospitalNow.Snapshot ObserveHospitalNow(DateTime now)
+            {
+                var activities = new List<HospitalNow.Activity>();
+                if (procedure != null) activities.Add(procedure.Observe(activeExam.Patient?.Orders?.Room));
+                if (nursingVisit != null) activities.Add(nursingVisit.Observe(visitedPatient?.Orders?.Room, treatmentVisit: true));
+                foreach (PatientCase patient in cases.Where(item => item?.Escort != null).Distinct())
+                {
+                    string destination = HasInpatientRoom(patient) ? InpatientRooms[patient.InpatientRoomIndex].Name :
+                        HasDiagnosticRoom(patient) ? DiagnosticRooms[patient.DiagnosticRoomIndex].Name : "Recepção";
+                    activities.Add(patient.Escort.Observe(destination));
+                }
+                if (workers != null) activities.AddRange(workers.ObserveActivities());
+                StaffRoster roster = population.Roster;
+                return HospitalNow.Capture(roster?.Available == true ? roster.Value : null, now,
+                    population.ObserveStaff().Concat(observeReception()), activities);
+            }
             uint internetScript = NativeFunction.CallByHash<uint>(0xD24D37CC275948CCUL, "appinternet");
             Guid[] websitePatientIds = Array.Empty<Guid>();
             long[] websiteCareRevisions = Array.Empty<long>();
@@ -1121,7 +1141,7 @@ namespace lumen_sante.Gameplay
                         admission.SeverityClockRunning = false;
                         continue;
                     }
-                    if (!admission.SpontaneousReturn || !hospitalSceneReady || now < admission.ReturnAt || !waitingRoom.CanReceiveReturningPatient) continue;
+                    if (!admission.SpontaneousReturn || !hospitalSceneReady || now < admission.ReturnAt || !waitingRoom.CanReceiveNewPatient) continue;
 
                     Ped returning = null;
                     try
@@ -1555,7 +1575,7 @@ namespace lumen_sante.Gameplay
                     if (!onDuty || active != null) continue;
                     if (item.State == MedicalAgenda.Status.Scheduled || item.State == MedicalAgenda.Status.Arrived)
                         item.State = MedicalAgenda.Status.Ready;
-                    if (!hospitalSceneReady || !waitingRoom.CanReceiveReturningPatient) continue;
+                    if (!hospitalSceneReady || !waitingRoom.CanReceiveNewPatient) continue;
 
                     PatientCase archived = dischargedCases.FirstOrDefault(patient =>
                         patient.AgendaOwner == owner && patient.Orders.AdmissionId == item.PatientId);
@@ -2322,7 +2342,8 @@ namespace lumen_sante.Gameplay
                                 if (NativeFunction.Natives.BEGIN_SCALEFORM_MOVIE_METHOD<bool>(hospitalBrowserHandle, "GO_TO_WEBPAGE"))
                                 {
                                     string address = websiteOpenPage == 8 ? "WWW_EYEFIND_INFO_S_PACIENTES" :
-                                        websiteOpenPage == 9 ? "WWW_EYEFIND_INFO_S_AGENDA" : "WWW_EYEFIND_INFO_S_LUMEN";
+                                        websiteOpenPage == 9 ? "WWW_EYEFIND_INFO_S_AGENDA" :
+                                        websiteOpenPage == 10 ? "WWW_EYEFIND_INFO_S_AGORA" : "WWW_EYEFIND_INFO_S_LUMEN";
                                     NativeFunction.Natives.BEGIN_TEXT_COMMAND_SCALEFORM_STRING("STRING");
                                     NativeFunction.Natives.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(address);
                                     NativeFunction.Natives.END_TEXT_COMMAND_SCALEFORM_STRING();
@@ -2336,8 +2357,10 @@ namespace lumen_sante.Gameplay
                     bool hospitalWebsiteActive =
                         internetOpen &&
                         NativeFunction.CallByHash<int>(0x97D47996FC48CBADUL) == 2 &&
-                        (hospitalPage == 7 || hospitalPage == 8 || hospitalPage == 9);
-                    bool websiteOnDuty = shiftPlayer != null && shiftPlayer == Game.LocalPlayer.Character;
+                        (hospitalPage == 7 || hospitalPage == 8 || hospitalPage == 9 || hospitalPage == 10);
+                    // shiftPlayer is set on duty start and cleared on duty end. A fresh
+                    // Character wrapper is not guaranteed to compare equal to that reference.
+                    bool websiteOnDuty = shiftPlayer != null;
                     if (!previousWebsiteDuty.HasValue || previousWebsiteDuty.Value != websiteOnDuty)
                     {
                         previousWebsiteDuty = websiteOnDuty;
@@ -2607,6 +2630,32 @@ namespace lumen_sante.Gameplay
                             SendWebsiteSlot(98,
                                 headerTime == default(DateTime) ? "--/--/----" : headerTime.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR")),
                                 headerTime == default(DateTime) ? "--:--" : headerTime.ToString("HH:mm", CultureInfo.GetCultureInfo("pt-BR")));
+                            if (hospitalPage == 10)
+                            {
+                                websiteNowSequence = websiteNowSequence % 500000 + 1;
+                                try
+                                {
+                                    HospitalNow.Snapshot snapshot = ObserveHospitalNow(headerTime);
+                                    for (int index = 0; index < snapshot.Rows.Length; index++)
+                                    {
+                                        HospitalNow.Row row = snapshot.Rows[index];
+                                        SendWebsiteSlot(8000 + index, row.Id, row.Name, row.Role, row.RoleLabel, row.Start, row.End,
+                                            row.Remaining, row.SituationLabel, row.Description, row.Place, row.Destination ? 1 : 0,
+                                            row.Available ? 1 : 0, row.Present ? 1 : 0, row.Busy ? 1 : 0, row.TurnStatus,
+                                            websiteNowSequence, row.RemainingMinutes, row.Situation, row.EndSort, row.Area);
+                                    }
+                                    SendWebsiteSlot(89, 2603, websiteNowSequence, snapshot.Rows.Length, snapshot.Present,
+                                        snapshot.Busy, snapshot.Available, snapshot.ClockAvailable ? 1 : 0,
+                                        snapshot.RosterAvailable ? 1 : 0, snapshot.UpdatedAt, websiteDutyGeneration, 1);
+                                    websiteNowFailureLogged = false;
+                                }
+                                catch (Exception error)
+                                {
+                                    if (!websiteNowFailureLogged) Game.LogTrivial("[Lumen Santé] Hospital Agora indisponível: " + error.Message);
+                                    websiteNowFailureLogged = true;
+                                    SendWebsiteSlot(89, 2603, websiteNowSequence, 0, 0, 0, 0, 0, 0, "Dados indisponíveis", websiteDutyGeneration, 0);
+                                }
+                            }
                             if (hospitalPage == 8 && websiteOpenPatientPending)
                                 SendWebsiteSlot(93, websiteOpenSequence,
                                     websiteOpenPatient == Guid.Empty ? "" : websiteOpenPatient.ToString("N"), 8);
@@ -2714,7 +2763,7 @@ namespace lumen_sante.Gameplay
                                     diagnosisOptions.Length, DiseaseCatalog.Find(orders.DiagnosisDiseaseId)?.Name ?? "", diagnosisOptions.Length,
                                     websiteExamSelectionPatient == orders.AdmissionId ? websiteExamSelections.Count : 0);
                             }
-                            SendWebsiteSlot(97, 2601, shiftPlayer != null ? 1 : 0,
+                            SendWebsiteSlot(97, 2601, websiteOnDuty ? 1 : 0,
                                 visiblePatients.Count(patient => !patient.Archived),
                                 shiftPlayer == null ? 0 : cases.Count(patient => patient?.Orders != null &&
                                     IsAccessible(patient) && patient.Location == PatientLocation.WaitingReception),

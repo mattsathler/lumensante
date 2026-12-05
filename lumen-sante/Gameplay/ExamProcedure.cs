@@ -12,6 +12,17 @@ namespace lumen_sante.Gameplay
     {
         internal string NurseName => nurse.Name;
         internal string NurseId => nurse.StaffId;
+        internal HospitalNow.Activity Observe(string room, bool treatmentVisit = false)
+        {
+            if (nurseReleased || !nurse.Actor.IsAlive || stage == Stage.Cancelled || stage == Stage.ReturningCancelled) return null;
+            string description = stage == Stage.ToBed ? treatmentVisit ? "Indo à visita de enfermagem" : "Indo preparar exame" :
+                stage == Stage.AtBed ? treatmentVisit ? "Preparando visita de enfermagem" : "Preparando exame" :
+                stage == Stage.ToEquipment ? "Acompanhando paciente ao exame" :
+                stage == Stage.Exam ? treatmentVisit ? "Realizando visita de enfermagem" : "Realizando exame" : "Retornando após exame";
+            return new HospitalNow.Activity { StaffId = NurseId, Description = description,
+                Place = stage == Stage.ToEquipment || stage == Stage.Exam ? staffStation?.Approach.Name ?? room : room,
+                Destination = stage == Stage.ToBed || stage == Stage.ToEquipment || stage == Stage.Returning };
+        }
         internal enum Result { Running, Completed, Cancelled }
         private enum Stage { ToBed, AtBed, ToEquipment, Exam, Returning, ReturningCancelled, Cancelled }
 

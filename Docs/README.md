@@ -7,6 +7,8 @@ Esta pasta reúne referências e planos do projeto. Marcos implementados ficam e
 | Documento | Conteúdo |
 |---|---|
 | [Single Hospital](milestones/achieved/single-hospital.md) | Encerrada: operação exclusiva no Central, migração e Release validados |
+| [Hospital Agora / Hospital-Now](milestones/ideas/hospital-agora.md) | Página de observação da equipe, horários e atividades; validação no GTA pendente |
+| [Usar Hospital Agora](about/hospital-agora.md) | Navegação, filtros, detalhes e limites dos dados da equipe |
 | [Multiple Hospital](milestones/achieved/multiple-hospital.md) | Histórico da expansão, substituída pela direção Single Hospital |
 | [Natural NPCs](milestones/achieved/natural-npcs.md) | Equipe persistente, uniformes e comportamento; milestone encerrada |
 | [Visão e escopo](about/visao.md) | Experiência, papel do jogador e primeira versão |

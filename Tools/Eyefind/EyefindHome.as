@@ -7,11 +7,13 @@ if (!TIMELINE.isMP)
    TIMELINE.CAN_STORE_PAGE[8] = true;
    TIMELINE.PAGE_NAMES[9] = "AGENDA";
    TIMELINE.CAN_STORE_PAGE[9] = true;
+   TIMELINE.PAGE_NAMES[10] = "AGORA";
+   TIMELINE.CAN_STORE_PAGE[10] = true;
    TIMELINE.displayPage = function(pageName)
    {
-      this.CONTENT.gotoAndStop(pageName == "LUMEN" || pageName == "PACIENTES" || pageName == "AGENDA" ? "ERROR" : pageName);
+      this.CONTENT.gotoAndStop(pageName == "LUMEN" || pageName == "PACIENTES" || pageName == "AGENDA" || pageName == "AGORA" ? "ERROR" : pageName);
       this.CONTENT.lumenLoading.removeMovieClip();
-      if (pageName != "LUMEN" && pageName != "PACIENTES" && pageName != "AGENDA")
+      if (pageName != "LUMEN" && pageName != "PACIENTES" && pageName != "AGENDA" && pageName != "AGORA")
          this.CONTENT.lumenHeader.removeMovieClip();
       if (pageName != "LUMEN")
       {
@@ -24,6 +26,7 @@ if (!TIMELINE.isMP)
       }
       if (pageName != "AGENDA")
          this.CONTENT.lumenAgenda.removeMovieClip();
+      if (pageName != "AGORA") this.CONTENT.lumenNow.removeMovieClip();
    };
 
    TIMELINE.lumenShowLoading = function(title)
@@ -64,6 +67,8 @@ if (!TIMELINE.isMP)
       }
       else if (address == "WWW_EYEFIND_INFO_S_AGENDA")
          address = "WWW_LOSSANTOSMEDICALCENTER_COM_S_AGENDA";
+      else if (address == "WWW_EYEFIND_INFO_S_AGORA")
+         address = "WWW_LOSSANTOSMEDICALCENTER_COM_S_AGORA";
       lumenAddressOriginal.call(this, address);
    };
    TIMELINE.browser.GO_TO_WEBPAGE = function(address)
@@ -78,6 +83,8 @@ if (!TIMELINE.isMP)
       }
       else if (address == "WWW_LUMENSANTE_COM_S_AGENDA" || address == "WWW_LOSSANTOSMEDICALCENTER_COM_S_AGENDA")
          address = "WWW_EYEFIND_INFO_S_AGENDA";
+      else if (address == "WWW_LUMENSANTE_COM_S_AGORA" || address == "WWW_LOSSANTOSMEDICALCENTER_COM_S_AGORA")
+         address = "WWW_EYEFIND_INFO_S_AGORA";
       lumenBrowserGo.call(this, address);
    };
 
@@ -89,8 +96,13 @@ if (!TIMELINE.isMP)
    {
       var enteringPage = this.lumenRenderedPage != pageName;
       this.lumenRenderedPage = pageName;
-      if (enteringPage && (pageName == "LUMEN" || pageName == "PACIENTES" || pageName == "AGENDA"))
+      if (enteringPage && (pageName == "LUMEN" || pageName == "PACIENTES" || pageName == "AGENDA" || pageName == "AGORA"))
          this.CONTENT._y = 0;
+      if (pageName == "AGORA")
+      {
+         this.lumenRenderNow(enteringPage);
+         return;
+      }
       if (pageName == "AGENDA")
       {
          this.lumenRenderAgenda(newPage);

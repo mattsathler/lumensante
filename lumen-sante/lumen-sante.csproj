@@ -74,6 +74,7 @@
     <Compile Include="Gameplay\HospitalShift.Workers.cs" />
     <Compile Include="Gameplay\CentralDataMigration.cs" />
     <Compile Include="Gameplay\HospitalSceneReadiness.cs" />
+    <Compile Include="Gameplay\HospitalNow.cs" />
     <Compile Include="Gameplay\HospitalCaseCheckpoint.cs" />
     <Compile Include="Gameplay\HospitalCaseEvolution.cs" />
     <Compile Include="Clinical\DiseaseCatalog.cs" />

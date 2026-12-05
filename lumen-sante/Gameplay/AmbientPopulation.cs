@@ -43,6 +43,8 @@ namespace lumen_sante.Gameplay
 
         internal IEnumerable<HospitalReceptionist> Actors => patrols.Select(patrol => patrol.Actor);
         internal StaffRoster Roster => roster;
+        internal HospitalNow.Observation[] ObserveStaff() => patrols.Where(patrol => patrol.Role != AmbientRole.Patient)
+            .Select(patrol => patrol.Observe()).ToArray();
         internal IEnumerable<AmbientPatrol> AvailableDoctors => patrols.Where(patrol => patrol.CanTakeDoctorWork);
 
         internal void RefreshUniform(string role, bool female)

@@ -26,6 +26,14 @@ namespace lumen_sante.Gameplay
         private readonly Func<int?> painIntensityProvider;
         internal Point RetryPickup => collected ? walker.LastGraphPoint ?? pickup : pickup;
 
+        internal HospitalNow.Activity Observe(string destinationName) => released || !nurse.Actor.IsAlive ? null : new HospitalNow.Activity
+        {
+            StaffId = nurse.StaffId,
+            Description = !collected ? "Indo buscar paciente" : nurseWaiting ? "Aguardando paciente concluir o trajeto" : "Acompanhando paciente",
+            Place = !collected ? pickup.Name : destinationName ?? destination.Name,
+            Destination = !nurseWaiting
+        };
+
         internal PatientEscort(HospitalPath path, AmbientPatrol nurse, Ped patient, Point pickup, Point destination,
             int? painIntensity = null, Func<int?> painIntensityProvider = null)
         {

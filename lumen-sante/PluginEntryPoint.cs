@@ -136,6 +136,14 @@ namespace lumen_sante
                         if (hospitalPopulationCreated)
                             population.Update((sceneReady || !nearHospital) && !calibration.IsActive,
                                 sceneReady && !calibration.IsActive);
+                    }, () => new[]
+                    {
+                        new HospitalNow.Observation { Id = "npc-session:reception-1", Name = receptionist.Name,
+                            Role = "reception", Alive = receptionist.IsAlive, Present = receptionist.IsAlive,
+                            Description = "Na recepção", Place = "Recepção" },
+                        new HospitalNow.Observation { Id = "npc-session:reception-2", Name = secondReceptionist.Name,
+                            Role = "reception", Alive = secondReceptionist.IsAlive, Present = secondReceptionist.IsAlive,
+                            Description = "Na recepção", Place = "Recepção" }
                     });
             }
             finally

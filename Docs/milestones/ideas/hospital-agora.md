@@ -1,6 +1,6 @@
 # Hospital Agora
 
-**Estado:** proposta de milestone; sem implementação iniciada.
+**Estado:** implementação Hospital-Now na branch `milestone/hospital-now`; build e validações automatizadas registrados no [plano de implementação](hospital-now-implementacao.md). Aparência e integração com NPCs no GTA V pendentes. Consulte o [guia de uso](../../about/hospital-agora.md).
 
 ## Objetivo
 
@@ -11,6 +11,8 @@ Oferecer pelo próprio website do hospital uma visão do que está acontecendo n
 Adicionar uma entrada **Hospital Agora** à navegação existente, seguindo a identidade visual do site nativo do GTA V.
 
 No topo, mostrar o hospital observado, o relógio do jogo e um resumo da equipe: profissionais presentes, em atividade e disponíveis. Os totais devem usar definições consistentes com as linhas da equipe; estar escalado não significa já estar presente ou disponível.
+
+Separar visualmente **Clínica** (consultas, diagnósticos e exames) de **Enfermaria / Quartos** (internação e visitas). A **Emergência** aparece como área planejada, sem atribuição de profissionais até existir local e fluxo operacional próprios. Mostrar recepção/apoio e área não informada fora desses três setores. A área de uma tarefa em deslocamento é identificada como destino, não como localização física confirmada. Oferecer filtro por área junto aos filtros de função e situação.
 
 A lista principal apresenta:
 
@@ -23,6 +25,7 @@ A lista principal apresenta:
 | Situação | Em chegada, presente, finalizando atividade ou saindo, conforme o estado real. |
 | Atividade atual | Descrição legível da tarefa que está sendo executada. |
 | Local ou destino | Setor conhecido ou destino da tarefa, quando disponível. |
+| Área | Clínica, Enfermaria/Quartos, Recepção/Apoio ou não informada, conforme local/tarefa conhecidos. |
 
 Exemplo ilustrativo, sem representar funcionários ou horários reais:
 

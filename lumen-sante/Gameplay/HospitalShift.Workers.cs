@@ -86,6 +86,19 @@ namespace lumen_sante.Gameplay
             internal bool IsComputerReserved(int room) => reservations.IsReserved(StationResource(room));
             internal bool IsPatientReserved(PatientCase patient) => reservations.IsReserved(PatientResource(patient));
 
+            internal HospitalNow.Activity[] ObserveActivities() => assignments
+                .Where(task => task.Doctor.Actor.IsAlive && task.Patient?.Orders != null &&
+                    task.Patient.Orders.CareRevision == task.Revision && GameClock.NowMilliseconds < task.Deadline)
+                .Select(task => new HospitalNow.Activity
+                {
+                    StaffId = task.Doctor.StaffId,
+                    Description = task.Stage == TaskStage.ToComputer ? "Indo ao computador" :
+                        task.Stage == TaskStage.Calling ? "Chamando paciente" : task.Stage == TaskStage.WaitingPatient ? "Aguardando paciente" :
+                        task.Stage == TaskStage.Consulting ? "Realizando consulta" : task.Stage == TaskStage.ToPatient ? "Indo avaliar paciente" : "Avaliando paciente",
+                    Place = task.Room >= 0 && task.Room < DiagnosticRooms.Length ? DiagnosticRooms[task.Room].Name : task.Patient.Orders.Room,
+                    Destination = task.Stage == TaskStage.ToComputer || task.Stage == TaskStage.ToPatient
+                }).ToArray();
+
             private int Area(PatientCase patient) => patient.InpatientRoomIndex < 0 ? 0 :
                 InpatientRooms[patient.InpatientRoomIndex].Unit == InpatientUnit.Ward ? 1 : 2;
 

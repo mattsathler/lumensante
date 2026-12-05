@@ -4,6 +4,8 @@
 
 `NP Hospital 4.0 - Legacy.oiv` instala o mapa NP Hospital como alternativa. Ele ocupa o mesmo prédio do hospital incluído no OIV geral; instale apenas um dos dois mapas por vez. O instalador separado não remove o outro DLC automaticamente.
 
+A página [Hospital Agora](../about/hospital-agora.md) exige a DLL e o OIV da implementação Hospital-Now. A nova entrada **Agora** fica na navegação do website. Atualizar apenas a DLL não adiciona a página ao GFx instalado. Esta milestone não altera os formatos de dados persistentes.
+
 ## Gerar
 
 Execute `./Build-ResourcesPackage.ps1` para o OIV geral. As fontes ficam em `Packages/Resources` (manifesto e conteúdo do pacote anterior) e `Packages/Maps/Hospital-Legacy/dlc.rpf` (mapa validado). O script verifica as referências e compara o SHA-256 de todas as entradas antes de substituir o OIV geral.

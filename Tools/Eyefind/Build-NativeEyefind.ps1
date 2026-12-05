@@ -110,8 +110,9 @@ try {
 } finally { $bannerBitmap.Dispose(); $bannerSource.Dispose() }
 $patientPatch = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'PatientsSite.as')
 $agendaPatch = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'AgendaSite.as')
+$nowPatch = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'NowSite.as')
 $siteSource = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'HospitalSite.as')
-Write-FrameScript $homeScripts ($original + [Environment]::NewLine + $homePatch + [Environment]::NewLine + $logoPatch + [Environment]::NewLine + $headerPatch + [Environment]::NewLine + $bannerPatch + [Environment]::NewLine + $dashboardPatch + [Environment]::NewLine + $patientPatch + [Environment]::NewLine + $agendaPatch)
+Write-FrameScript $homeScripts ($original + [Environment]::NewLine + $homePatch + [Environment]::NewLine + $logoPatch + [Environment]::NewLine + $headerPatch + [Environment]::NewLine + $bannerPatch + [Environment]::NewLine + $dashboardPatch + [Environment]::NewLine + $patientPatch + [Environment]::NewLine + $agendaPatch + [Environment]::NewLine + $nowPatch)
 Write-FrameScript $siteScripts $siteSource
 
 # Uncompressed GFx v8, 1280 by 720, 30 fps, one frame with an empty DoAction tag.
@@ -137,6 +138,11 @@ foreach ($output in @(
     Invoke-Ffdec @('-export', 'script', $verify, $output.Path)
     $generated = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $verify 'scripts/frame_1/DoAction.as')
     if (!$generated.Contains($output.Token)) { throw "O script não foi incorporado em $($output.Path)." }
+    if ($output.Name -eq 'home') {
+        foreach ($token in @('lumenReadNow', 'lumenNowRows', 'lumenRenderNow', 'AGORA')) {
+            if (!$generated.Contains($token)) { throw "Hospital Agora não foi incorporado: $token" }
+        }
+    }
 }
 
 Get-Item -LiteralPath $patchedHome, $site
